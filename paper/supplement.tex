@@ -1,0 +1,44 @@
+\documentclass[journal]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xr-hyper}
+\externaldocument{main}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thesection}{S\arabic{section}}
+\input{numbers_dj.tex}
+\input{des_numbers.tex}
+
+\begin{document}
+\title{Supplementary Material for ``When Routing Algorithms Matter: Purification Thresholds and Detour Slack in Quantum Networks''}
+\maketitle
+
+\section{DEJMPS: Closed Form and Regime Map}
+\label{sec:supp-dejmps}
+
+A Bell-diagonal two-qubit state is described by its three Pauli correlations $c=(c_1,c_2,c_3)$, signed so that $|\Phi^+\rangle$ has $c=(1,1,1)$; its fidelity is $F=(1+c_1+c_2+c_3)/4$, and a Werner state has $c=(w,w,w)$. Entanglement swapping multiplies the correlations of the two input pairs componentwise, swap noise multiplies them by $\lambda_{\rm s}$, and each memory channel of the main text acts on them componentwise and monotonically. A path with $b$ axial and $a$ diagonal clean links therefore delivers $c_j=\lambda_{\rm s}^{h-1}c_{{\rm ax},j}^{\,b}c_{{\rm dg},j}^{\,a}$ before storage, and the composition argument of Corollary~\ref{cor:grid} applies to each correlation: at the defaults $c_{{\rm ax},j}>c_{{\rm dg},j}>0$ and $\lambda_{\rm s}c_{{\rm ax},j}^2<c_{{\rm dg},j}$ for every $j$ and every $r\le6$, so the best clean path with $k$ extra hops has the same composition as with twirled BBPSSW, and $F^*(k)$ is an upper bound on every $(h^*+k)$-hop path. The link correlations after $r$ DEJMPS rounds follow from the exact Bell-diagonal recurrence, checked against density-matrix simulation in the repository. Because the bound is attained only where a simple path with the optimal composition exists, every slack in Table~\ref{tab:djmap} is certified by an explicit path found by exhaustive search. With the twirl after every round, the same algebra reproduces the Werner closed form of the main text exactly, which is the BBPSSW column of Table~\ref{tab:djmap}.
+
+With DEJMPS, one round is infeasible on every grid, as with BBPSSW; \djRoute{} rounds make every grid from 4$\times$4 to 8$\times$8 routing-sensitive ($s=\djSlackTwoLo$--$\djSlackTwoHi$), against \bbRouteLo{} to \bbRouteHi{} rounds with BBPSSW; and from three rounds on the slack no longer grows, because every correlation of a purified clean link is then at least \djCorrMin{} and the delivered fidelity is limited by the swap factor and by memory decay. Table~\ref{tab:desdejmps} compares the closed-form DEJMPS design chart with the discrete-event simulation on 5$\times$5.
+
+\input{tab_dejmps_map.tex}
+\input{tab_des_dejmps.tex}
+
+\section{Discrete-Event Simulation: Further Tables}
+\label{sec:supp-des}
+
+These tables complete Section~\ref{sec:des} of the main text. Table~\ref{tab:des} lists the regime calls of the discrete-event simulation in Mode~F, with DEJMPS, and in Mode~R at two raw-pair generation rates; Table~\ref{tab:desgate} the calls with gate error during purification; Table~\ref{tab:dessix} the design-chart check on 6$\times$6 and 7$\times$7; and Table~\ref{tab:deslatency} the latency and delivery rate of the routers of main-text Table~\ref{tab:desrouting}. In Table~\ref{tab:deslatency} BFS has the longest mean latency although its path is the shortest, because it is the only policy that often attempts paths with a noisy link, and such links purify more slowly: its attempts over a path with a noisy link take \desNoisyLatLo--\desNoisyLatHi\,ms against \desCleanLatBFS--\desCleanLatBFSHi\,ms on a clean minimum-hop path. The simulation, its tests and the stored full run that these tables are generated from are part of the repository given under Data Availability in the main text.
+
+\input{tab_des_regime.tex}
+\input{tab_des_gate.tex}
+\input{tab_des_six.tex}
+\input{tab_des_latency.tex}
+
+\section{Continuous Link Quality}
+\label{sec:supp-cont}
+
+Table~\ref{tab:continuous} gives the results of Section~\ref{sec:continuous} of the main text for every configuration (4$\times$4 to 7$\times$7, two to five rounds, three coefficients of variation); they are also in the repository (\texttt{results\_tqe/continuous\_links.json}, per-trial results in \texttt{E15.npz}). The nominal slack $s_{\rm nom}$ is the closed-form slack of the main study's clean links, which have the mean depolarizing strength.
+
+\input{tab_continuous.tex}
+
+\end{document}

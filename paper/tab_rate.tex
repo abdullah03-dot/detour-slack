@@ -1,0 +1,27 @@
+\begin{table}[!t]
+\caption{Delivery rate of pairs meeting $F_{\rm th}$ (pairs/s), first-order estimates for BBPSSW from the Monte Carlo runs with finite generation rate $R$ (baseline memory map, $T_2=0.1$\,s, $n=\nMain$). Rows with $s=-1$ (no deliveries) are omitted; all $R=300$\,Hz runs have $s=-1$.}
+\label{tab:rate}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}ccccrrrrrrr@{}}
+\toprule
+ & & & & & \multicolumn{3}{c}{one at a time} & \multicolumn{3}{c}{multiplexed ceiling} \\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+Grid & $r$ & $R$ (kHz) & $s$ & $C_r^{\rm dg}$ & BFS & PG & Oracle & BFS & PG & Oracle \\
+\midrule
+4$\times$4 & 2 & 1 & $0$ & 4.9 & 61 & 61 & 61 & 167 & 167 & 167 \\
+4$\times$4 & 2 & 10 & $0$ & 4.9 & 91 & 91 & 91 & 1667 & 1667 & 1667 \\
+4$\times$4 & 3 & 1 & $1$ & 10.4 & 43 & 52 & 53 & 78 & 94 & 95 \\
+4$\times$4 & 3 & 10 & $2$ & 10.4 & 86 & 104 & 104 & 784 & 953 & 953 \\
+4$\times$4 & 4 & 1 & $0$ & 21.7 & 27 & 27 & 27 & 38 & 38 & 38 \\
+4$\times$4 & 4 & 10 & $3$ & 21.7 & 77 & 93 & 93 & 376 & 457 & 457 \\
+5$\times$5 & 3 & 10 & $1$ & 10.4 & 59 & 78 & 79 & 703 & 920 & 943 \\
+5$\times$5 & 4 & 10 & $2$ & 21.7 & 54 & 73 & 73 & 337 & 452 & 453 \\
+6$\times$6 & 4 & 10 & $1$ & 21.7 & 41 & 58 & 60 & 308 & 438 & 447 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{\columnwidth}{\scriptsize One at a time: $\mathrm{SR}/(C_r/R+\kappa D_{\min})$, the rate with one end-to-end attempt in flight at a time ($D_{\min}=\sqrt2\,h^*$\,km, so detours make it slightly optimistic for PG and the oracle). Multiplexed ceiling: $\mathrm{SR}\cdot R/C_r$, attempts limited only by the slowest link's raw-pair supply, which needs about $1+R\kappa D/C_r$ attempts in flight, each needing at least $r+1$ memories per link end. $C_r^{\rm dg}$: raw pairs per purified diagonal link.}
+\end{table}

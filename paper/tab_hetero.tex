@@ -1,0 +1,22 @@
+\begin{table*}[!t]
+\caption{Random geometric topologies (36 nodes each; source--destination pairs stratified by hop distance 2--6; $r\in\{2,3,4\}$; $n=1000$ paired trials per case). Mean success rate (\%) by viable-path class.}
+\label{tab:hetero}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrrrrrc@{}}
+\toprule
+Topologies & Class & Cases & BFS & $F^3/d$ & PG & PG-hop & Dijkstra & Oracle & $>$2\,pp below BFS$^\dagger$ \\
+\midrule
+Development (1--6) & $|\mathcal V|=0$ & 52 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0 / 0 / 0 \\
+ & $|\mathcal V|=1$ & 6 & 77.3 & 39.0 & 39.0 & 51.4 & 77.3 & 77.3 & 3 / 3 / 2 \\
+ & $|\mathcal V|\ge2$ & 203 & 82.7 & 81.9 & 90.1 & 94.6 & 96.1 & 96.1 & 28 / 11 / 0 \\
+\midrule
+Held out (7--12) & $|\mathcal V|=0$ & 58 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0 / 0 / 0 \\
+ & $|\mathcal V|=1$ & 1 & 75.7 & 75.7 & 75.7 & 75.7 & 75.7 & 75.7 & 0 / 0 / 0 \\
+ & $|\mathcal V|\ge2$ & 211 & 82.4 & 88.6 & 92.4 & 95.1 & 97.0 & 97.0 & 17 / 8 / 0 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{\textwidth}{\footnotesize $^\dagger$Number of cases in which $F^3/d$ / PG / PG-hop is more than 2\,pp below BFS. Dijkstra = Dijkstra($-\log F$).}
+\end{table*}

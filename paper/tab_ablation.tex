@@ -1,0 +1,31 @@
+\begin{table}[!t]
+\caption{Ablation at 5$\times$5, $r=3$ ($n=\nAbl$ paired trials).}
+\label{tab:ablation}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrc@{}}
+\toprule
+Policy & SR\,\% & $\Delta$ vs $F^3/d$ (pp) & W/L ($P_{\rm Holm}$) \\
+\midrule
+BFS (reference) & 73.16 & $-$20.08 & --- \\
+$F^3/d$: $\alpha{=}3$, $\beta{=}1$ & 93.24 & ref. & --- \\
+$\beta{=}0.75$ & 94.28 & +1.04 [+0.76, +1.32] & 52/0 ($<10^{-3}$) \\
+$\beta{=}0.75$ + adaptive $\alpha$ & 94.28 & +1.04 [+0.76, +1.32] & 52/0 ($<10^{-3}$) \\
+$\beta{=}0.75$ + trajectory $T$ & 94.16 & +0.92 [+0.66, +1.18] & 46/0 ($<10^{-3}$) \\
+$\beta{=}0.75$ + $\alpha$ + $T$ & 94.28 & +1.04 [+0.76, +1.32] & 52/0 ($<10^{-3}$) \\
+$\beta{=}0.75$, Chebyshev $d$ & 95.14 & +1.90 [+1.19, +2.61] & 211/116 ($<10^{-3}$) \\
+$\beta{=}0.75$ + $M$ & 96.62 & +3.38 [+2.88, +3.88] & 169/0 ($<10^{-3}$) \\
+$\beta{=}0.75$ + $\alpha$ + $M$ & 96.62 & +3.38 [+2.88, +3.88] & 169/0 ($<10^{-3}$) \\
+$\beta{=}0.75$ + $M$ + $T$ & 96.38 & +3.14 [+2.66, +3.62] & 157/0 ($<10^{-3}$) \\
+\textbf{PG} ($\beta{=}0.75$, $\alpha$, $M$) & 96.62 & +3.38 [+2.88, +3.88] & 169/0 ($<10^{-3}$) \\
+PG + $T$ & 96.62 & +3.38 [+2.88, +3.88] & 169/0 ($<10^{-3}$) \\
+PG-hop ($d\to H$) & 95.14 & +1.90 [+1.19, +2.61] & 211/116 ($<10^{-3}$) \\
+Dijkstra($-\log F$) & 98.24 & +5.00 [+4.40, +5.60] & 250/0 ($<10^{-3}$) \\
+Exact oracle & 98.24 & +5.00 [+4.40, +5.60] & 250/0 ($<10^{-3}$) \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{\columnwidth}{\scriptsize SR: success rate (Wilson intervals in Fig.~\ref{fig:ablation}a). $\Delta$: paired difference with 95\% Wald interval. W/L: trials the policy succeeds and $F^3/d$ fails, and the reverse; $P_{\rm Holm}$: exact McNemar test, Holm-adjusted over one family of 15 tests (these and the two interaction tests in Section~\ref{sec:ablation}).}
+\end{table}

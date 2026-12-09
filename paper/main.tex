@@ -1,0 +1,673 @@
+\documentclass[journal]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xr-hyper}
+
+\makeatletter
+\newcommand*{\addFileDependency}[1]{\typeout{(#1)}\@addtofilelist{#1}\IfFileExists{#1}{}{\typeout{No file #1.}}}
+\makeatother
+\externaldocument[S-]{supplement}
+\addFileDependency{supplement.tex}
+\addFileDependency{supplement.aux}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+
+\input{numbers.tex}
+\input{numbers_sens.tex}
+\input{des_numbers.tex}
+\input{des_extra.tex}
+\input{numbers_dj.tex}
+\input{numbers_causal.tex}
+\input{numbers_cont.tex}
+
+\begin{document}
+
+\title{When Routing Algorithms Matter: Purification Thresholds and Detour Slack in Quantum Networks}
+
+
+\markboth{IEEE Transactions on Quantum Engineering}{When Routing Algorithms Matter}
+
+\maketitle
+
+\begin{abstract}
+Quantum-network routing algorithms are usually compared using a single set of physical parameters, leaving an open question: when can the choice of path determine whether a request meets its fidelity target? We answer it for single requests in repeater networks that purify every link with a fixed number of BBPSSW rounds and store pairs for a time fixed by the path. Because purification, entanglement swapping and memory decoherence are monotone in link quality, a path can only succeed if it would meet the target with every link in its best state; we call such paths viable. With none, every single-path policy fails; with one, a fixed route is optimal; with more, routing can help. For corner-to-corner grid requests, this reduces to a closed-form detour slack: the extra hops a clean-link detour can afford. At a fidelity threshold of $0.8$, each extra round extends the routing-sensitive regime by about one grid size, but only while purification is fast: including the time needed to generate raw pairs yields an optimal number of rounds and a design chart for the required memory coherence time. A discrete-event, density-matrix simulation reproduces every regime prediction; resolving storage times, routing needs \desTratioPhysLo--\desSixRatioHi{} times the closed-form coherence time and the boundary becomes soft. DEJMPS reaches the same regimes in \djRoute{} rounds rather than \bbRouteLo--\bbRouteHi. When links are either good or broken, Dijkstra on link fidelities matched an exact oracle and a local greedy router closed \capMin--\capMax\% of the gap; with continuously varying links, the regime maps no longer locate the gain and the local router becomes unreliable.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Discrete-event simulation, entanglement purification, entanglement routing, memory coherence, network design, quantum networks, quantum repeaters.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+\IEEEPARstart{Q}{uantum} networks distribute entangled pairs between distant nodes for quantum key distribution, distributed quantum computing, and sensing \cite{kimble2008quantum, wehner2018quantum}. Because direct transmission degrades with distance, long-range entanglement is built from short elementary links joined by entanglement swapping, and entanglement purification increases link fidelity at the cost of consuming raw pairs \cite{briegel1998quantum, dur1999purification, bennett1996purification}. The entanglement routing problem is choosing the path that a request takes. The path metrics and algorithms have been discussed in the literature \cite{vanmeter2013path, caleffi2017optimal, pant2019routing, gyongyosi2017entanglement, shi2020qcast, chakraborty2020multicommodity}; the work of Abane \emph{et al.} \cite{abane2025survey} provides a comprehensive survey on this topic.
+
+Routing algorithms are usually compared using a single fixed set of physical parameters. That leaves an open prior design question: under which physical conditions can the choice of the path change the outcome at all? If, for a given purification budget, memory quality and noise level, only one path through the network can ever meet the fidelity target, then no single-path routing algorithm, however sophisticated, can outperform a fixed route; if no path can meet it, all such algorithms fail identically. A routing algorithm that appears strong may simply operate in which any fidelity-aware rule would do equally well. Without a characterization of these regimes, algorithm comparisons are hard to interpret, and a designer cannot tell whether effort is better spent on hardware or on routing algorithms. 
+
+This paper answers the question for networks in which each link is purified with a fixed number $r$ of rounds of the Bennett--Brassard--Popescu--Schumacher--Smolin--Wootters (BBPSSW) protocol \cite{bennett1996purification} and a request succeeds when its end-to-end fidelity reaches a threshold. The answer turns on the \emph{viable paths}: the paths that would meet the threshold if none of their links were faulty, that is, if every link were in its normal, \emph{clean} state (Section~\ref{sec:model}). Our contributions are:
+\begin{enumerate}
+\item \textbf{A closed-form test for when routing matters.} Consider a request between opposite corners of an $N\times N$ grid. The minimum-hop path has $h^*=N-1$ hops, and any longer path is a \emph{detour}. The \emph{detour slack} $s$ is the largest number of extra hops a path can have and it still meets the fidelity threshold 
+$F_{\rm th}$ when none of its links is faulty (all are \emph{clean}). If $s=-1$, no path meets the threshold and every single-path router fails; if $s=0$, only the minimum hop path does, so a fixed shortest path route is already optimal; if $s\ge1$, detours also meet it and 
+the choice of path can raise the success rate. We call this last case \emph{routing-sensitive}. Corollary~\ref{cor:grid} gives $s$ in closed form, with a proof. At $F_{\rm th}=0.8$, each additional BBPSSW round extends the routing sensitive regime by about one grid size (three rounds suffice up to 5$\times$5, four for 6$\times$6 and five for 7$\times$7). The same pattern holds under each of the three memory-decoherence models, each taken at the coherence time at which it reproduces the baseline model's predictions. For every prediction we report its margin, the distance of the deciding fidelity from the threshold, and we show how the boundary moves with the threshold. The slack is the grid case of an elementary pre-screening condition that holds on any topology (Proposition~\ref{prop:regime}): for single-path delivery, if no path is viable, every single-path policy fails; if exactly one is viable, a fixed route is optimal; and routing can help only if two or more are viable, in which case it does whenever link noise can break paths. Because viability depends only depends on the clean link states, this condition can be checked before any router is chosen or simulated. It assumes only that noise never improves a link and how long a pair is stored, is fixed by its path. 
+
+\item \textbf{A design chart that accounts for purification time.} Each purification round consumes raw entangled pairs, and generating them takes time, during which the stored pairs decohere. Once this generation time is included, adding a round is no longer free: it raises link fidelity but lengthens storage, so there is an optimal number of rounds. We give the memory coherence time required for routing to matter as a function of the raw-pair generation rate, under three memory-decoherence models and with an optimistic and a pessimistic estimate of how long pairs wait during purification. We also convert success probability into delivery rate: when only one end-to-end attempt is in progress at a time, the extra round that makes routing matter increases throughput only at high generation rates, and only if the router actually uses the additional paths (Sections~\ref{sec:latency}--\ref{sec:rate}). The discrete-event simulation shows that the chart's closed form underestimates the required coherence time by a factor of \desTratioPhysLo--\desSixRatioHi{} at the same number of rounds (Section~\ref{sec:des}).
+\item \textbf{Discrete-event validation.} We test the model against a separately written discrete-event simulation that tracks full density matrices and carries out purification and swapping gate by gate. Under the model's own assumptions it reproduces every \emph{regime call}, the prediction of whether zero, one, or several paths are viable. When it resolves how long each memory actually stores its pair, it shows three ways in which the scalar model is optimistic: the coherence time the simulation requires is \desTratioPhysLo--\desSixRatioHi{} times the design chart's closed-form value at the same number of rounds; the calls closest to the threshold shift; and the boundary becomes soft, so that routing still gains up to \softHeadMax{} percentage points (pp) in configurations where, on average, only the shortest path should pass. A closed form for the DEJMPS protocol \cite{deutsch1996dejmps}, which purifies without first converting pairs to Werner form, shows that the round counts of our maps are specific to twirled BBPSSW (Section~\ref{sec:des}).
+\item \textbf{Global versus local routing.} We compare routers against an exact oracle that finds the best path with full knowledge of every link fidelity and swap outcome. In the \emph{bimodal} link model, where each link is either clean or unusable, Dijkstra's algorithm with link weight $-\log F$ (which maximizes the product of raw link fidelities) matches the oracle in every simulated configuration; we explain why and give a counterexample showing that this is not guaranteed. A causal version of the oracle, which does not know swap outcomes in advance, matches it on all \causalNtrials{} trials of the \causalNcfg{} routing-sensitive configurations of Table~\ref{tab:headline}. A local greedy router, projected greedy (PG), uses only the fidelities of adjacent links and penalizes neighbors that are many hops from the destination. On grids in the bimodal model it closes \capMin--\capMax\% of the gap between shortest-path routing (BFS) and the oracle, but only \capTenMin--\capTenMax\% when purification can make noisy links usable; on random topologies it needs a hop-distance variant (PG-hop), which we evaluate on held-out topologies (Sections~\ref{sec:oracle}, \ref{sec:global}, \ref{sec:ablation} and~\ref{sec:hetero}). When link quality varies continuously, the regime maps no longer predict where routing matters and PG's share of the gap becomes erratic, from worse than BFS to \contGapWideHi\%, while Dijkstra stays within \contDijGapMax\,pp of the oracle (Section~\ref{sec:continuous}).
+\end{enumerate}
+The purification, swapping, and memory primitives are checked against density-matrix simulation, all policy comparisons are paired, and every number in the paper is generated by a script from per-trial data.
+
+The rest of the paper is structured as follows: Section~\ref{sec:related} reviews the related work, Section~\ref{sec:model} introduces the model, Section~\ref{sec:regime} lists the pre-screening condition and the detour slack, Section~\ref{sec:routing} presents the routing policies and the oracle, Section~\ref{sec:method} presents the evaluation method, Section~\ref{sec:results} shows the results, including the discrete-event validation, Section~\ref{sec:discussion} discusses the implications and limitations, and finally, the paper is concluded in Section~\ref{sec:conclusion}.
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Entanglement routing.} Van Meter \emph{et al.}\ formulated path selection for repeater networks as a shortest-path problem with link costs derived from physical performance \cite{vanmeter2013path}. Caleffi derived optimal routing with respect to end-to-end entanglement rate \cite{caleffi2017optimal}; Pant \emph{et al.}\ studied multipath routing with probabilistic links \cite{pant2019routing}; and Gy{\"o}ngy{\"o}si and Imre proposed entanglement-gradient routing \cite{gyongyosi2017entanglement}. Q-CAST selects paths with an expected-throughput (EXT) metric and adds recovery paths for concurrent requests \cite{shi2020qcast}; Chakraborty \emph{et al.}\ gave multicommodity-flow formulations \cite{chakraborty2020multicommodity} and distributed routing schemes \cite{chakraborty2019distributed}; and multi-tenant asynchronous routing has been studied recently \cite{tian2026radarq}. Kumar \emph{et al.}\ meet an end-to-end fidelity threshold using measurements of whole paths instead of detailed per-link characterization \cite{kumar2025e2e}, and Fayyaz \emph{et al.}\ show that a longer path holding entanglement from an earlier cycle can finish sooner than a shorter fresh one \cite{fayyaz2025paths}. These works optimize which path to use; they do not ask when that choice changes the outcome.
+
+\textbf{Joint routing and purification.} Several works couple path choice with purification. Li \emph{et al.}\ exploit multiple paths with purification in lattice networks \cite{li2021effective}, and Zhao \emph{et al.}\ maximize throughput subject to end-to-end fidelity by jointly choosing paths and purification \cite{zhao2022e2e}. Mandilara \emph{et al.}\ optimize throughput under a fidelity threshold on repeater chains without fixing the order of operations or the purification schedule in advance. They show that under symmetric Pauli noise, entanglement pumping (repeatedly purifying one stored pair with fresh pairs) imposes a feasibility limit that does not depend on capacity, and with it a maximum chain length \cite{mandilara2026chains}. That is a feasibility boundary on a single path, whereas ours concerns the choice between paths. Li \emph{et al.}\ give fidelity-guaranteed routing that decides where to purify \cite{li2022fidelity}; Victora \emph{et al.}\ jointly choose the route and the purification scheme, with heuristics close to brute-force search \cite{victora2023purification}; Jia and Chen derive optimal single-hop purification schedules and fidelity-constrained multi-flow routing \cite{jia2024purification}; and Ni \emph{et al.}\ jointly choose paths and per-hop purification rounds to meet fidelity targets \cite{ni2025joint}. Gatti \emph{et al.}\ plan purification jointly with routing under a per-path fidelity guarantee \cite{gatti2026qguard}, and Wang \emph{et al.}\ adapt purification depth to a fidelity threshold while maximizing throughput \cite{wang2026sftrap}. Lavi \emph{et al.}\ jointly optimize the paths and the order of swapping and distillation for one-shot routing on Werner links; they add a local detour, whose pair is distilled with that of the main route, only when this raises the end-to-end fidelity, and they show that purifying every link before swapping is not optimal for the network \cite{lavi2026oneshot}. These methods decide \emph{where} and \emph{how much} to purify for a given objective. Lavi \emph{et al.}\ come closest to our question, since they test when a detour improves the end-to-end fidelity; their detours are distilled against the main route, which is multi-path delivery and outside the single-path setting of our analysis (Proposition~\ref{prop:regime}). This work asks a question that comes before any such optimization: when can choosing a different ingle path change whether a request succeeds at all? For networks that purify each link and then swap, we give a necessary condition for routing to matter and a sufficient one (Proposition~\ref{prop:regime}), and, for grids, a closed form that decides which case applies (Corollary~\ref{cor:grid}). 
+
+Purification-only analyses give indirect evidence that such sharp feasibility boundaries exist: finite-latency classical communication sharply separates the regions in which purification succeeds and fails \cite{vasan2025finitelatency}, and purification can consume more raw pairs than it returns below a fidelity floor \cite{zang2025guaranteed}. For repeater chains, the interplay of memory coherence generation rate and purification is well studied, including dynamic-programming optimization of purification and swapping \cite{jiang2007optimal}, optimized purification circuits \cite{krastanov2019optimized}, parameter regimes for a single repeater \cite{rozpedek2018regimes} and cutoff policies that discard stale pairs \cite{li2020cutoffs, inesta2023cutoffs}; Caleffi's routing metric already includes decoherence \cite{caleffi2017optimal}. Our design chart is a coarse network-level counterpart aimed at one question: when does the choice of path matter?
+
+\textbf{Physical primitives and simulators.} We used the BBPSSW recurrence for Werner states \cite{bennett1996purification} (see also \cite{deutsch1996dejmps, dur2007purification}) and the standard rule for how Werner-parameters combine under entanglement swapping \cite{briegel1998quantum}. Discrete-event simulators such as NetSquid \cite{coopmans2021netsquid} and SeQUeNCe \cite{wu2021sequence} model timing and hardware in far greater detail. Our scalar model, which describes each entangled pair by a single number, is deliberately simpler so that the regime boundary can be derived in closed form. We tested it with a discrete-event simulation built on the SeQUeNCe kernel (Section~\ref{sec:des}), Both models leave out contention between requests, memory cutoff policies, limits on the number of memories per node and correlated link noise; Section~\ref{sec:discussion} discusses these and the other limitations. Experiments so far operate at the scale of two or three nodes: entanglement has been distributed across a three-node network of solid-state qubits \cite{pompili2021realization}, between two trapped-ion nodes at 182 heralded pairs per second with 94\% fidelity \cite{stephenson2020high}, and over a deployed metropolitan fiber network alongside classical traffic \cite{sena2025metro}. Section~\ref{sec:latency} uses their generation rates to place our design chart.
+
+\section{Network and Physical Model}
+\label{sec:model}
+This section defines the model used throughout the paper; Fig.~\ref{fig:arch} summarizes it. A request asks for one entangled pair between two nodes, and it succeeds if the delivered pair has fidelity at least $F_{\rm th}$. Delivery takes three steps. First, every link generates raw entangled pairs, whose fidelity depends on the link's length and on whether the link is faulty. Second, every link purifies its pairs with $r$ rounds of BBPSSW, trading several raw pairs for one of higher fidelity. Third, the nodes along the chosen path join the purified link pairs by entanglement swapping into one end-to-end pair, which loses fidelity in memory while it is stored. We describe the topologies and requests, the links, purification, and swapping, storage and success in turn, and then check the physical primitives against density-matrix simulation. Table~\ref{tab:params} lists the physical parameters and Table~\ref{tab:notation} the notation.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{figs/fig_architecture.pdf}
+\caption{Model and analysis pipeline. Per-link physics (generation, $r$ rounds of BBPSSW) yields Werner parameters; per-path physics (swapping, storage and memory decay) yields the end-to-end fidelity. The viable-path set $\mathcal V$, or on grids the detour slack $s$, determines whether routing can matter (Proposition~\ref{prop:regime}). Three classes of routers (local, global link-state, and the exact oracle) are compared.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Topologies and Requests}
+
+The main topology is the $N\times N$ grid with 8-neighbor connectivity, in which every node is linked to its horizontal, vertical and diagonal neighbors: horizontal and vertical (\emph{axial}) links have length $\ell=1$\,km and diagonal links of length $\ell=\sqrt2$\,km, $N\in\{4,\dots,8\}$. A request asks for an entangled pair between opposite corners $A$ and $B$, whose minimum hop count is $h^*=N-1$. We use 8-neighbor rather than 4-neighbor grids because there the minimum-hop path is unique, so all three regimes of Section~\ref{sec:regime} occur; on a 4-neighbor grid every minimum-hop corner-to-corner path has the same clean fidelity, so either no path is viable, or at least $\binom{2N-2}{N-1}$ are, and the middle regime never arises. To test generality, we also use random geometric networks (Section~\ref{sec:hetero}). Each request is routed in isolation; contention between requests is not modeled (Section~\ref{sec:discussion}). Table~\ref{tab:params} lists the physical parameters; router parameters are given in Section~\ref{sec:routing}.
+
+\begin{table}[!t]
+\caption{Physical parameters (defaults in bold where swept).}
+\label{tab:params}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Quantity & Symbol & Value \\
+\midrule
+Generated-pair fidelity & $F_0(\ell)$ & $0.96\,e^{-\ell/L_{\rm att}}$ \\
+Attenuation length & $L_{\rm att}$ & \textbf{100}, 50\,km \\
+Depolarizing strength & $p$ & 1--10\%, \textbf{5\%} \\
+Clean-link fidelity & $F_{\rm c}(\ell)$ & $(1-p)F_0(\ell)+p/4$ \\
+Noisy-link rate & $q$ & 1--10\%/km, \textbf{5\%/km} \\
+Noisy-link probability & $p_{\rm n}(\ell)$ & $\min(q\ell,\ 0.2)$ \\
+Noisy-link fidelity & $F_{\rm n}$ & $\mathcal U(0.30,0.55)$; $\mathcal U(0.50,0.90)$$^a$ \\
+Purification rounds per link & $r$ & 1--5, \textbf{3} \\
+Two-qubit gate error (purif.) & $\epsilon$ & \textbf{0}--1\% (2\% in Fig.~\ref{fig:physics}) \\
+Swap Werner-parameter factor & $\lambda_{\rm s}$ & 0.995 \\
+Swap failure (heralded) & $f_{\rm s}$ & 0.005 per swap \\
+Storage time per km of path & $\kappa$ & 0.5--5, \textbf{2}\,ms/km \\
+Raw-pair generation rate$^b$ & $R$ & 100\,Hz--100\,kHz, \textbf{$\infty$} \\
+Memory coherence time$^c$ & $T_2$ & 10\,ms--5\,s, \textbf{0.1\,s} \\
+Fidelity threshold & $F_{\rm th}$ & 0.70--0.90, \textbf{0.8} \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{\columnwidth}{\footnotesize $^a$Bimodal model; rescue model (Section~\ref{sec:rescue}). $^b$Equal on all links. $^c$Range of the Monte Carlo sweeps. Under the baseline memory map (\ref{eq:mem}), $T_2$ is an effective coherence time (Section~\ref{sec:storage}).}
+\end{table}
+
+
+\begin{table}[!t]
+\caption{Notation.}
+\label{tab:notation}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$F_{\rm c}, F_{\rm n}$ & raw fidelity of a clean / noisy link \\
+$p,\ q$ & depolarizing strength; noisy-link rate per km \\
+$r,\ C_r$ & purification rounds per link; raw pairs per purified pair \\
+$w_e,\ w_{\rm ax},\ w_{\rm dg}$ & Werner parameter: purified link $e$; clean axial / diagonal link \\
+$\lambda_{\rm s},\ f_{\rm s}$ & swap Werner factor; heralded swap-failure probability \\
+$\kappa,\ R,\ t_{\rm st}$ & storage per km; raw-pair rate; storage time (\ref{eq:storage}) \\
+$T_2$ & memory coherence time (effective under (\ref{eq:mem})) \\
+$F_P,\ F_{\rm e2e}$ & fidelity after swapping (\ref{eq:swap}); delivered fidelity (\ref{eq:mem}) \\
+$F_{\rm th}$ & fidelity threshold (0.8) \\
+$\mathcal V$ & viable paths: pass with every link clean (\ref{eq:viable}) \\
+$h^*,\ k$ & minimum hop count; extra hops \\
+$F^*(k)$ & best clean fidelity with $h^*+k$ hops (\ref{eq:profile}) \\
+$s,\ \delta$ & detour slack (\ref{eq:slack}); margin of a regime call ($s{=}{-}1$, $0$ or ${\ge}1$) \\
+SR, headroom & success rate; SR(oracle)$-$SR(BFS) \\
+$p_e,\ c_v$ & per-link strength, its coeff.\ of variation (\S\ref{sec:continuous}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Links}
+
+Each generated pair on a link of length $\ell$ has fidelity $F_0(\ell)$ and is then depolarized with strength $p$, giving the clean-link fidelity $F_{\rm c}(\ell)=(1-p)F_0(\ell)+p/4$: \fCleanAx{} for axial and \fCleanDg{} for diagonal links at $p=5\%$. Independently, each link is \emph{noisy} with probability $p_{\rm n}(\ell)=\min(q\ell,0.2)$, in which case its fidelity $F_{\rm n}$ is drawn from $\mathcal U(0.30,0.55)$; this models links with a faulty source or channel. Because every link is then either cleanor practically unusable, we call this the \emph{bimodal} link model. In the main experiments $q=5\%$/km and $p=5\%$; Section~\ref{sec:noise} varies the two separately. All states are Werner states, $\rho_W(F)=F\,|\Phi^+\rangle\langle\Phi^+|+\tfrac{1-F}{3}(I-|\Phi^+\rangle\langle\Phi^+|)$, which is exact when pairs are twirled (randomized by local operations so that any two-qubit state becomes a Werner state). Over 1--1.4\,km the attenuation factor $e^{-\ell/L_{\rm att}}$ is close to one, so $L_{\rm att}$ acts here as a small fidelity offset; the cost of loss in heralded generation is a lower rate, which enters through $R$ below (taken equal on all links). The value $F_0(0)=0.96$ is optimistic for present matter-qubit links, and lower values would raise every requirement reported below.
+
+\subsection{Purification}
+
+Every link is purified with $r$ nested rounds of BBPSSW, with twirling between rounds \cite{bennett1996purification}. For Werner inputs of fidelity $F$ one round succeeds with probability
+\begin{equation}
+P_{\rm s}(F)=F^2+\tfrac{2}{3}F(1-F)+\tfrac{5}{9}(1-F)^2
+\label{eq:psucc}
+\end{equation}
+and yields
+\begin{equation}
+F'=\frac{F^2+\tfrac19(1-F)^2}{P_{\rm s}(F)} .
+\label{eq:bbpssw}
+\end{equation}
+Purification cannot improve a pair with $F\le\tfrac12$; such links are left unpurified. The expected number of raw pairs consumed per purified pair obeys $C_0=1$, $C_i=2C_{i-1}/P_{\rm s}(F_{i-1})$, where $F_i$ is the fidelity after $i$ rounds; for a clean axial link at $p=5\%$ this is \costTwo{} for $r=2$, \costThree{} for $r=3$ and \costFour{} for $r=4$. Running $r$ rounds requires each link end to hold at least $r+1$ pairs at once (up to $2^r$ if all pairs of a round are purified in parallel); we assume these memories are available. With $r=3$ a clean link reaches $F=\fThreeAx$ (axial) and $\fThreeDg$ (diagonal); a noisy link at the top of its range, $F=0.55$, reaches only \noisyMaxFive{} even after five rounds. With gate error $\epsilon>0$ (Section~\ref{sec:gate}) each round is computed by density-matrix simulation in which each of the two local controlled-NOT (CNOT) gates of a bilateral CNOT is followed by a two-qubit depolarizing channel that replaces its two qubits by the maximally mixed state with probability $\epsilon$, and the output is twirled back to Werner form. For inputs below $F=0.6$, which occur only on noisy links, the simulator uses the ideal recurrence, an upper bound on the noisy round; the pair cost $C_r$ is always computed with the ideal recurrence, which slightly underestimates cost and latency when $\epsilon>0$.
+
+\subsection{Swapping, Storage and Success}
+\label{sec:storage}
+
+Writing $w_e=(4F_e-1)/3$ for the Werner parameter of purified link $e$, swapping along a path $P$ of $h$ hops gives exactly
+\begin{equation}
+w_P=\lambda_{\rm s}^{\,h-1}\prod_{e\in P}w_e,\qquad F_P=\frac{1+3w_P}{4},
+\label{eq:swap}
+\end{equation}
+where $\lambda_{\rm s}$ models depolarization in the Bell-state measurement. Each swap fails, heralded, with probability $f_{\rm s}$, in which case the request fails. Swap outcomes are drawn per swap position along the path (\emph{position-indexed})   (the $j$-th swap of every path uses the same random draw), so a detour cannot avoid a failed swap, and the route affects swap failures only through its hop count. Swap failures multiply the success probability of an $h$-hop path by $(1-f_{\rm s})^{h-1}$, at least \swapFactorMin{} for the paths studied.
+
+The end-to-end pair is stored for
+\begin{equation}
+t_{\rm st}=\kappa D_P + C_r/R,\qquad D_P=\sum_{e\in P}\ell_e .
+\label{eq:storage}
+\end{equation}
+The first term is a phenomenological wait proportional to path length: $\kappa=2$\,ms/km lumps classical heralding, control and local processing along the path and is about $400$ times the light delay in fiber. It is not derived from a specific platform, but its value matters less than it appears: every memory channel depends on $t_{\rm st}$ only through $t_{\rm st}/T_2$, so all fidelities, success probabilities and regime calls of the model are unchanged when $\kappa$, $1/R$ and $T_2$ are scaled by a common factor $c$ (checked to $10^{-15}$ in \scaleChecks{} closed-form cases; delivery rates scale with $1/c$). At $R=\infty$ the results therefore depend only on $T_2/\kappa$: the default $(\kappa,T_2)=(2\,\text{ms/km},0.1\,\text{s})$ is equivalent to $(0.2\,\text{ms/km},10\,\text{ms})$. Section~\ref{sec:latency} reports how the required $T_2$ scales with $\kappa$. 
+
+    The second term is the purification latency: links purify in parallel, and the slowest clean link (diagonal) needs on average $C_r$ raw pairs at a generation rate $R$ per link ($C_r$ denotes the diagonal-link cost from here on). Using this mean rather than the expected maximum of the links' random completion times is optimistic. Only the end-to-end pair is charged; Section~\ref{sec:latency} provides a pessimistic variant in which every link's pair decoheres while the others purify. We call (\ref{eq:storage}) the \emph{optimistic accounting} and this variant the \emph{pessimistic accounting}. $R=\infty$ (instantaneous purification) is the default, and Section~\ref{sec:latency} sweeps it. The pair then decays as
+\begin{equation}
+F_{\rm e2e}(P)=\tfrac12+\big(F_P-\tfrac12\big)\,e^{-t_{\rm st}/T_2}.
+\label{eq:mem}
+\end{equation}
+This baseline map relaxes the fidelity towards $\tfrac12$; it is exact for pure dephasing of a single stored qubit in $|\Phi^+\rangle$ and is the most optimistic of the three channels we consider. Section~\ref{sec:latency} also uses per-qubit depolarizing ($w\to w\,e^{-2t_{\rm st}/T_2}$, which keeps the state Werner) and per-qubit dephasing of both stored qubits, each qubit's coherence decaying as $e^{-t_{\rm st}/T_2}$. Because (\ref{eq:mem}) is not a physical channel for mixed states and overestimates the fidelity (Section~\ref{sec:validation}), $T_2$ under it should be read as an effective coherence time: the per-qubit channels reproduce its regime map about 2.1--3.6 times its value (Section~\ref{sec:latency}), and the discrete-event simulation bases its physical conclusions on them. A request succeeds if all swaps on $P$ succeed and $F_{\rm e2e}(P)\ge F_{\rm th}=0.8$.
+
+\subsection{Validation of the Physical Primitives}
+\label{sec:validation}
+
+We checked (\ref{eq:psucc})--(\ref{eq:swap}), the gate-noise round, and the memory channels against density-matrix code written separately from the simulator. These are textbook identities and a second implementation of the same gate-noise model, so the checks guard against implementation errors rather than modeling errors. For BBPSSW, we prepare two Werner pairs, apply bilateral CNOTs, post-select on coincident ancilla outcomes, and trace out the ancillas; for swapping, we perform a Bell measurement on the middle qubits, followed by the standard Pauli correction for each outcome. Over input fidelities 0.51--0.98, the recurrence (\ref{eq:bbpssw}) matches to $\physErrModel$ and (\ref{eq:swap}) to $\physErrSwap$ (Fig.~\ref{fig:physics}a); the simulator's gate-noise round matches the separately written density-matrix round to machine precision, and the two per-qubit memory channels match to $\physErrMem$. The baseline map (\ref{eq:mem}) matches single-qubit dephasing of $|\Phi^+\rangle$ to $\physHalfPure$ and exceeds it by at most $\physHalfDev$ for mixed Werner inputs, which is why physical conclusions rest on the per-qubit channels. Fig.~\ref{fig:physics}b shows the effect of gate error: three rounds reach $\gateThreeIdeal$ with ideal gates, $\gateThreeHalf$ with $\epsilon=0.5\%$ and $\gateThreeOne$ with $\epsilon=1\%$. Modeling choices that these checks do not cover are the network-level timing in (\ref{eq:storage}), the baseline map (\ref{eq:mem}) for mixed states, twirling between noisy rounds and position-indexed swap failures; Sections~\ref{sec:latency}, \ref{sec:des} and~\ref{sec:discussion} examine or state them.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_physics.pdf}
+\caption{Physical primitives. (a) One BBPSSW round: the recurrence (\ref{eq:bbpssw}) (line) coincides with density-matrix simulation (circles); dashed: no change. (b) Purified fidelity of a clean axial link ($p=5\%$) versus rounds for two-qubit gate error $\epsilon$: gate error caps what purification can achieve.}
+\label{fig:physics}
+\end{figure}
+
+\section{When Can Routing Matter?}
+\label{sec:regime}
+
+\subsection{Viable Paths}
+
+For a simple (loop-free) $A$--$B$ path $P$, let $F^{\rm clean}_{\rm e2e}(P)$ be its end-to-end fidelity when all its links are clean, and define the set of \emph{viable paths}
+\begin{equation}
+\mathcal V=\{P:\ F^{\rm clean}_{\rm e2e}(P)\ge F_{\rm th}\}.
+\label{eq:viable}
+\end{equation}
+The argument needs one property of the noise.
+
+\textbf{(A)} \emph{Noise never improves a link}: in every realization, the purified fidelity $F_e$ of each link satisfies $\tfrac14\le F_e\le F_e^{\rm clean}$, its value when clean.
+
+Assumption (A) holds in every model variant used here. In the bimodal model, a noisy link purifies to at most \noisyMaxSix{} with up to six ideal rounds, an upper bound also under gate error, while a clean link stays at or above \minCleanPur{} for every $r\le5$ and $\epsilon\le1\%$ (the closed-form maps with $r=6$ use ideal gates, where purification is non-decreasing in the input fidelity). In the rescue model of Section~\ref{sec:rescue}, gates are ideal, the BBPSSW recurrence is non-decreasing in the input fidelity, and $F_{\rm n}\le\fnMaxRescue<F_{\rm c}$ at the default parameters; this last inequality fails for diagonal links at $p\ge7\%$ or $L_{\rm att}=50$\,km, which were not combined with that model.
+
+\begin{proposition}[Pre-screening condition]
+\label{prop:regime}
+Assume (A), and let the storage time of each path be fixed by the path, as in (\ref{eq:storage}). Let $\pi$ be any policy that delivers the request over a single path, possibly chosen adaptively and with full knowledge of the realized link fidelities and swap outcomes, and let $\mathrm{SR}(\cdot)$ denote success probability.
+\begin{enumerate}
+\item If $\mathcal V=\emptyset$, $\pi$ fails on every realization.
+\item If $\mathcal V=\{P^\star\}$, $\pi$ succeeds only on realizations on which the fixed route $P^\star$ succeeds, so $\mathrm{SR}(\pi)\le\mathrm{SR}(P^\star)$.
+\item If $|\mathcal V|\ge2$, each link is noisy independently with probability in $(0,1)$, $f_{\rm s}<1$, and for every viable path $P$ and link $e\in P$ the event that $e$ is noisy and $P$ fails has positive probability, then the policy that picks, in each realization, a path of maximal $F_{\rm e2e}$ among those whose swaps succeed strictly outperforms every fixed route.
+\end{enumerate}
+\end{proposition}
+In words: a path can deliver only if it would deliver with all its links clean, so counting such paths bounds what any single-path router can achieve.
+\begin{IEEEproof}
+By (\ref{eq:swap}), $w_P$ is non-decreasing in each $w_e$ when all $w_e\ge0$, which (A) guarantees; $F_P$ is increasing in $w_P$, and each memory map is non-decreasing in $F_P$ (for per-qubit dephasing, $F'=(1-\eta)F_P+\eta(1-F_P)/3$ with $\eta\le\tfrac12$). Hence, under (A) every path's realized $F_{\rm e2e}$ is at most its all-clean value, and a path that succeeds lies in $\mathcal V$. Item 1 follows. For item 2, the path chosen by $\pi$ on a realization where it succeeds must be $P^\star$, so $P^\star$ succeeds there too. For item 3, take a fixed route $P_0$. If $P_0\notin\mathcal V$ it never succeeds, while the best-path policy succeeds whenever some viable path is clean and its swaps succeed, an event of positive probability. Otherwise pick $P_1\in\mathcal V$, $P_1\ne P_0$. Two distinct simple paths between the same endpoints differ in at least one link of $P_0$; with positive probability that link is noisy and makes $P_0$ fail while every link of $P_1$ is clean and the swaps succeed, so the best-path policy succeeds where $P_0$ fails. Since it also succeeds on every realization on which $P_0$ does, it strictly outperforms $P_0$.
+\end{IEEEproof}
+
+In the bimodal model, the noisy links never become usable: $w_P\le\min_e w_e$ because every $w_e\in(0,1]$, so $F_P\le\min_e F_e\le\noisyMaxFive<F_{\rm th}$ for any path containing a noisy link. Proposition~\ref{prop:regime} does not need this; it only needs (A), and Section~\ref{sec:rescue} tests it with noisy links that purification can lift above the threshold. The restriction to single-path delivery matters: a policy that distills end-to-end over several paths is not covered. In 6$\times$6 with three rounds, no path is viable, yet two link-disjoint six-hop paths, each at $F^*(1)=\mpSixFone$, give \mpSixOut{} after one end-to-end BBPSSW round (ignoring storage during that round). The full-knowledge policy knows the outcomes of heralded swaps before they happen, so it cannot be implemented; it serves as an upper bound.
+
+The fixed storage time is the second assumption that matters. If generation times are random, the realized storage time varies between attempts and paths, and a longer path can be delivered sooner and with less decoherence than a shorter one \cite{fayyaz2025paths}. The proposition then still holds with $\mathcal V$ defined at the shortest storage time each path can realize, but not with the mean storage time used here: a path outside $\mathcal V$ can occasionally pass, and classes $|\mathcal V|\le1$ become soft rather than exact.
+
+The proposition itself is elementary. Its use is that $\mathcal V$ depends only on the clean link states, so whether link-state dissemination and per-request path computation can pay off at all is decided before any router is chosen or simulated. How informative $\mathcal V$ is depends on how often links are in their best state. In the bimodal model a link is clean with probability at least 0.8, so a viable path is usable most of the time; if link quality varies continuously, the best state sits at the top of its range and is rarely attained, so $|\mathcal V|\ge2$ becomes a weak statement (Section~\ref{sec:continuous}); a quantile version, the paths that pass with probability at least $\varepsilon$, is then the natural refinement. If $|\mathcal V|=0$ nothing helps; if $|\mathcal V|=1$, investing in routing sophistication cannot help and can only hurt (a router that sometimes leaves $P^\star$ loses those trials). The oracle of Section~\ref{sec:oracle} is the best-path policy, and we call $\mathrm{SR}(\text{oracle})-\mathrm{SR}(\text{BFS})$ the \emph{routing headroom} (on grids BFS takes the minimum-hop path, which is $P^\star$ when $|\mathcal V|=1$).
+
+\subsection{Detour Slack on Grids}
+
+For a corner-to-corner request on the $N\times N$ grid, let $w_{\rm ax}$ and $w_{\rm dg}$ be the Werner parameters of purified clean axial and diagonal links, and let $F_{\rm e2e}(w,h,D)$ denote (\ref{eq:swap})--(\ref{eq:mem}) as a function of the product of link parameters $w$, the hop count $h$ and the path length $D$. Define the best clean fidelity with $k$ extra hops
+\begin{equation}
+F^*(k)=F_{\rm e2e}\big(w_{\rm ax}^{\,b}\,w_{\rm dg}^{\,h-b},\ h,\ b+\sqrt2\,(h-b)\big),\quad h=h^*+k,
+\label{eq:profile}
+\end{equation}
+with $b=2k$ axial links if $k\le h^*$, and otherwise $b=h$ for even $h$ and $b=h-1$ for odd $h$ (the best path with $k\le h^*$ extra hops replaces $k$ of the diagonal links of the minimum-hop path by L-shaped pairs of axial links, which are individually better), and the \emph{detour slack}
+\begin{equation}
+s=\max\{k\ge0:\ F^*(k)\ge F_{\rm th}\},\quad s=-1 \text{ if } F^*(0)<F_{\rm th}.
+\label{eq:slack}
+\end{equation}
+
+\begin{corollary}[Grid regimes]
+\label{cor:grid}
+For corner-to-corner grid requests, suppose $w_{\rm ax}>w_{\rm dg}>0$ and $\lambda_{\rm s}w_{\rm ax}^2<w_{\rm dg}$. Then $F^*(k)$ is an upper bound on the clean end-to-end fidelity of any $(h^*+k)$-hop path that can pass, attained for $k\le h^*$; it is strictly decreasing in $k$ while $F_P>\tfrac12$, and
+\begin{equation*}
+s=-1\Leftrightarrow|\mathcal V|=0,\quad s=0\Leftrightarrow|\mathcal V|=1,\quad s\ge1\Leftrightarrow|\mathcal V|\ge2.
+\end{equation*}
+Hence, under the conditions of Proposition~\ref{prop:regime}(3), routing can outperform a fixed route if and only if $s\ge1$.
+\end{corollary}
+\begin{IEEEproof}
+A path with $h=h^*+k$ hops has $a$ diagonal and $b=h-a$ axial links. Each diagonal advances at most one step along each axis and each axial link one step along one axis, so reaching the opposite corner requires $2a+b\ge 2(N-1)$, i.e., $b\le2k$; diagonal moves change the coordinate sum by an even amount and axial moves by an odd amount, so $b$ is even; and $b\le h$. At fixed $h$, replacing a diagonal by an axial link multiplies $w$ by $w_{\rm ax}/w_{\rm dg}>1$ and shortens the path, and $F_{\rm e2e}$ is increasing in $w$ and, for any pair that can pass ($F_P>\tfrac12$), decreasing in $D$; so the best composition has the largest feasible even $b$, which is (\ref{eq:profile}). For $k\le h^*$ it is achieved by replacing $k$ diagonals with axial pairs; for larger $k$ achievability is verified by exhaustive enumeration, not proved, in every configuration studied. Going from $k$ to $k+1$ either replaces one diagonal by two axial links, multiplying $w$ by $\lambda_{\rm s}w_{\rm ax}^2/w_{\rm dg}<1$ and adding $2-\sqrt2$\,km, or adds one diagonal link, multiplying the product by $\lambda_{\rm s}w_{\rm dg}<1$ and adding $\sqrt2$\,km; either way $F^*$ strictly decreases. The minimum-hop path is unique (all diagonal). So $s=-1$ means no path passes; $s=0$ means only the unique $h^*$-hop path passes; and $s\ge1$ means it and at least one longer path pass. These three equivalences use achievability only for $k\le1\le h^*$, so they are proved for every grid; enumeration is needed only to confirm the numerical value of $s$ when $s>h^*$ (in Table~\ref{tab:headline}, only 4$\times$4 with five rounds). The final statement follows from Proposition~\ref{prop:regime}.
+\end{IEEEproof}
+
+We call a configuration \emph{routing-sensitive} if $s\ge1$, and we call its predicted value of $s$ (${-}1$, $0$ or ${\ge}1$) its \emph{regime call}.
+The conditions hold for every parameter set studied ($\lambda_{\rm s}w_{\rm ax}^2/w_{\rm dg}=\wRatioLam$ at the defaults). The closed form matches exhaustive enumeration of simple paths in all \cfChecks{} cases checked (grids up to 6$\times$6, $k$ up to six extra hops, three physics variants), and $|\mathcal V|$, computed separately by enumeration with an admissible fidelity bound, agrees with the corollary in every configuration. Fig.~\ref{fig:slack}a shows $F^*(k)$ for $r=3$: on 5$\times$5, $F^*(0)=\FzeroFive$ and $F^*(1)=\FoneFive$, so $s=1$ and $|\mathcal V|=\VFive$, with only $\marginFive$ to spare; on 6$\times$6 not even the minimum-hop path passes ($F^*(0)=\FzeroSix$, $s=-1$). Table~\ref{tab:headline} lists the margin $\delta$, the distance from $F_{\rm th}$ of the nearest $F^*(k)$, for every routing-relevant configuration: A small $\delta$ marks a regime call that a small parameter change can flip. If a change can only lower fidelities, what matters is the \emph{upper margin} $F^*(s)-F_{\rm th}$: the call survives as long as the change lowers $F^*(s)$ by less than this amount..
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_slack.pdf}
+\caption{Detour slack. (a) Best achievable clean end-to-end fidelity $F^*(k)$, (\ref{eq:profile}), with $k$ extra hops, three BBPSSW rounds, $p=5\%$; the slack is the largest $k$ above $F_{\rm th}=0.8$. (b) Regime map for corner-to-corner requests: detour slack $s$ and the number of viable paths $|\mathcal V|$ (exhaustive enumeration). Each extra purification round moves the boundary by about one grid size.}
+\label{fig:slack}
+\end{figure*}
+
+\subsection{The Purification--Routing Interaction}
+
+Purification enters the regime theory only through $w_{\rm ax}$ and $w_{\rm dg}$. Each round raises both, which raises $F^*(k)$ and can increase $s$ (Fig.~\ref{fig:slack}b): three rounds make 4$\times$4 and 5$\times$5 routing-sensitive, four rounds add 6$\times$6 and five rounds 7$\times$7, while 8$\times$8 reaches only $s=0$ with five rounds (and $s\ge1$ with six, Table~\ref{tab:fth}). We call the smallest $r$ with $s\ge1$ the \emph{purification threshold for routing}; at $F_{\rm th}=0.8$ it is at most six on every grid studied. The depolarizing strength $p$, the coherence time $T_2$, the generation rate $R$ and the gate error $\epsilon$ act in the same way, through $F_{\rm c}$, the decay in (\ref{eq:mem}), the storage time (\ref{eq:storage}) and $w_{\rm ax},w_{\rm dg}$, respectively; the noisy-link rate $q$ does not enter $s$ at all.
+
+The fidelity threshold moves the boundary as well. Table~\ref{tab:fth} gives, from the closed form, the purification threshold for routing for $F_{\rm th}$ from 0.70 to 0.90. Its structure, a minimum number of rounds that grows with grid size, holds at every threshold, but the step is threshold-dependent: at $F_{\rm th}=0.8$ and 0.85 one round buys about one grid size, at 0.70 about two. On 5$\times$5 with three rounds the slack is \fthFiveSlackLo{} at $F_{\rm th}=0.70$ and $\fthFiveSlackHi$ at 0.85. At $F_{\rm th}=0.9$ only 4$\times$4 becomes routing-sensitive within six rounds: BBPSSW approaches unit fidelity slowly (a clean axial link reaches $w=0.987$ after six rounds), and memory decay over the minimum storage time keeps $F_{\rm e2e}$ below 0.96 on 4$\times$4 and 0.94 on 5$\times$5 even with perfect links. Statements about ``one grid size per round'' in this paper refer to BBPSSW at $F_{\rm th}=0.8$, deterministic storage and the default parameters; DEJMPS needs only \djRoute{} rounds on every grid studied (Section~\ref{sec:des}). The default $F_{\rm th}=0.8$ is too low for BB84-type quantum key distribution: a Werner pair of fidelity $F$ has a quantum bit error rate of $2(1-F)/3$, 13.3\% at $F=0.8$, above the 11\% that one-way BB84 post-processing tolerates \cite{shor2000simple}, so such applications need $F_{\rm th}\gtrsim0.84$, the $F_{\rm th}=0.85$ and 0.90 columns of Table~\ref{tab:fth}.
+
+\input{tab_fth.tex}
+
+\section{Routing Policies}
+\label{sec:routing}
+
+\subsection{Baselines}
+
+\textbf{Shortest path (BFS)} uses breadth-first search to minimize hop count, breaking ties by total length; on the grid it always takes the unique all-diagonal path. \textbf{Greedy highest fidelity} moves to the unvisited neighbor with the highest raw link fidelity and fails if it reaches a node with no unvisited neighbor. \textbf{Dijkstra($-\log F$)} finds the path maximizing the product of raw link fidelities using global link-state information; \textbf{Dijkstra($-\log w$)} does the same with purified Werner parameters. As path-metric surrogates of Q-CAST \cite{shi2020qcast} for a single request we use the width-1 EXT metric $\prod_e g_e\,(1-f_{\rm s})^{h-1}$, with per-link success probability $g_e=\eta_{\rm d}^2\cdot10^{-0.02\ell_e}$, fiber loss 0.2\,dB/km and detector efficiency $\eta_{\rm d}=0.85$. We call this fidelity-oblivious metric \textbf{Q-CAST EXT}, and its product with raw link fidelity \textbf{Q-CAST EXT$\times F$}. These capture Q-CAST's path metric, not its multi-request recovery paths.
+
+\subsection{Local Greedy Routing with a Hop-Projection Term}
+\label{sec:local}
+
+Our local router, \emph{projected greedy} (PG), extends a simple greedy score of our own, $F^3/d$ (a heuristic, not taken from the literature), which ranks each neighbor by its link fidelity cubed divided by its distance to the destination; we also use $F^3/d$ on its own as the local baseline. PG is named after its projected-path-length factor $M$, which turns out to be its only effective addition (Section~\ref{sec:ablation}). At current node $c$ with destination $B$, having taken $j$ hops, it moves to the unvisited neighbor
+\begin{equation}
+n^\star=\arg\max_{n\in\mathcal N(c)}\ \frac{F(c,n)^{\alpha}}{d(n,B)^{\beta}+c_Q\,\bar Q(n)}\;M(n),
+\label{eq:score}
+\end{equation}
+where $F(c,n)$ is the raw fidelity of link $(c,n)$, $d(n,B)$ the distance to $B$ (Euclidean distance in km on random topologies, Manhattan distance in grid units on grids, plus 0.1 to avoid division by zero), $\bar Q(n)$ the mean queue length at the neighbors of $n$ (floored at 0.3; $c_Q=0.3$; queues are empty except in the background-load test of Section~\ref{sec:robust}) and $\beta=0.75$. The fixed baseline $F^3/d$ is (\ref{eq:score}) with $\alpha=3$, $\beta=1$ and $M\equiv1$. The router uses the fidelities of links adjacent to $c$, the queue state of the neighbors' neighbors and, through $d$ and $M$, the position of $B$; on non-grid graphs it also uses precomputed hop distances to $B$. It needs no global link state.
+
+\textbf{Adaptive exponent.} $\alpha=\min\{\alpha_0+\alpha_1 H(A,B)/10,\ \alpha_{\max}\}$ with $\alpha_0=3$, $\alpha_1=2$, $\alpha_{\max}=6$, where $H$ is the minimum hop count (Chebyshev distance on the grid); for corner requests $\alpha=3.6,3.8,4.0,4.2,4.4$ on 4$\times$4 to 8$\times$8. Section~\ref{sec:ablation} shows that $\alpha$ has no effect in the configurations ablated. All results use the router as defined here, and the ablation reports it with and without $\alpha$.
+
+\textbf{Hop-projection term.} A natural memory penalty $e^{-j/\tau}$, which depends only on the hops taken so far, cannot affect the decision:
+\begin{remark}
+\label{rem:inert}
+A positive factor that does not depend on the candidate $n$ leaves the $\arg\max$ in (\ref{eq:score}) unchanged.
+\end{remark}
+We therefore use the candidate-specific factor $M(n)=e^{-(j+H(n,B))/\tau}$ with $\tau=15$, which penalizes the projected total hop count of a path through $n$; by Remark~\ref{rem:inert} only $e^{-H(n,B)/\tau}$ affects the decision.
+
+\textbf{Trajectory term.} A natural further factor is a progress bonus $T(c,n)=1+\gamma\max(0,d(c,B)-d(n,B))$. With $d(c,B)$ fixed at a given hop, $T$ is a monotone function of the distance that already appears in the denominator, so it can only reshape the distance penalty; we evaluate it in the ablation but do not include it in the router.
+
+\textbf{Hop-distance variant.} On irregular topologies a geometric distance can lead greedy forwarding into regions from which $B$ is reachable only by a long detour, the void problem of geographic routing \cite{karp2000gpsr}. Replacing $d(n,B)$ in (\ref{eq:score}) by the hop distance $H(n,B)$ gives the \textbf{PG-hop} variant (on grids, the Chebyshev distance). We introduced this variant after observing void failures on the first set of random topologies, and therefore evaluate it on a second, held-out set (Section~\ref{sec:hetero}).
+
+All router constants ($\alpha_0,\alpha_1,\beta,\tau,c_Q,\gamma$) were fixed before this study, during development on the 5$\times$5 grid with three rounds; Section~\ref{sec:robust} reports their sensitivity.
+
+\subsection{Exact Oracle}
+\label{sec:oracle}
+
+The oracle knows every realized link fidelity and swap outcome and returns a path that maximizes $F_{\rm e2e}$. Because swap outcomes depend only on the swap position, a path of $h$ hops can succeed only if the first $h-1$ swaps succeed. $F_{\rm e2e}$ depends on a path only through $S_P=\sum_{e\in P}\log w_e$, $h$ and $D_P$, and for any pair that can pass it is increasing in $S_P$ and decreasing in $D_P$ at fixed $h$. The oracle therefore runs a hop-layered label search, which extends partial paths one hop at a time and keeps at each node only the partial paths that no other partial path beats in both accumulated $S$ and length: each label at a node carries $(S,D)$, and a label is discarded if another label at the same node and hop count has larger or equal $S$ and smaller or equal $D$. Allowing walks does not change the optimum: removing a cycle strictly increases $S$ (every $\log w_e<0$) and decreases $h$ and $D$, and with position-indexed swap outcomes a shorter path succeeds in its swaps whenever the longer one does, so the optimum is always a simple path. The search stops at the largest $h$ at which a path of best-possible links could still reach $F_{\rm th}$, with a safety cap at $h^*+12$ that was never reached. Its success decision is exact, and its returned fidelity is exact whenever some path passes. 
+
+On 522 random grid instances (4$\times$4 to 6$\times$6, $r\in\{2,3,4\}$, $p\in\{3\%,5\%,8\%\}$) its success decision and its fidelity whenever a path passes, matched brute-force enumeration of simple paths with up to $h^*+4$, $h^*+3$ and $h^*+2$ hops on 4$\times$4, 5$\times$5 and 6$\times$6, respectively, in every case. 
+
+The oracle knows the swap outcomes in advance. The causal version, which runs the same search as if every swap succeeds and then lets the realized swaps decide, is the exact end-to-end objective that a real router, which learns swap outcomes only as they happen, can use; on all \causalNtrials{} trials of the \causalNcfg{} routing-sensitive configurations of Table~\ref{tab:headline} it succeeds on exactly the oracle's trials, which is expected but not guaranteed: swap failures are rare ($f_{\rm s}=0.005$) and position-indexed, so a failed swap defeats every path long enough to need it.
+
+\subsection{Global Link State: When Dijkstra Reaches the Oracle}
+\label{sec:dij}
+
+Dijkstra on $-\log F$ is not guaranteed to find the best path for $F_{\rm e2e}$, and we have no proof that it does on grids. Two properties make it likely in the bimodal model. Both objectives favor fewer and shorter links, and on the grid the best all-clean path with $k$ extra hops, (\ref{eq:profile}), also maximizes the raw-fidelity product among paths of that length. Moreover, a noisy link costs $-\ln F_{\rm n}\ge0.598$ in the Dijkstra metric, while each extra hop of a clean detour adds about 0.084, so Dijkstra prefers a viable all-clean detour of up to five extra hops to a path through a noisy link; every configuration in which we ran Dijkstra has $s\le5$. With more slack, or with noisy links that purification can rescue (Section~\ref{sec:rescue}), the agreement can fail. On a general graph, ``fewer links'' and ``shorter links'' can conflict, and the two objectives price that conflict differently: the raw-fidelity product weights length lightly, while $F_{\rm e2e}$ also charges storage time. In a five-node graph in the paper's own model ($p=5\%$, $r=3$, $T_2=\cexTtwo$\,ms, all links clean), Dijkstra prefers two \cexLong\,km links ($F_{\rm e2e}=\cexFA$, which fails) to three \cexShort\,km links ($F_{\rm e2e}=\cexFB$, which passes). We therefore report the exact oracle as the ceiling rather than use Dijkstra.
+
+\subsection{Complexity}
+
+On a graph with $n_{\rm V}$ nodes and $n_{\rm E}$ links, the greedy router evaluates at most the degree of the current node per hop; on grids that is eight. The hop distances it uses cost $O(n_{\rm E})$ per destination to precompute. Dijkstra needs global link state and $O(n_{\rm E}\log n_{\rm V})$ time. The oracle is exponential in the worst case. At the sizes studied, the search stops by the fidelity bound after at most a few extra hops, and a request takes a few milliseconds on one CPU core.
+
+\section{Evaluation Method}
+\label{sec:method}
+
+\textbf{Common random numbers.} In each trial one network realization (all link fidelities and swap outcomes) is sampled before routing, and every policy routes on that same realization, so comparisons between policies are paired. Trial $i$ uses seed $20260922+i$ in every configuration; random topologies use seeds 1--6 (development) and 7--12 (held out), and their source--destination pairs are sampled with a separate generator seeded with 7 (development) and 8 (held out). The router constants were developed on the 5$\times$5 grid with three rounds, which is therefore not a held-out configuration.
+
+\textbf{Statistics.} We report success rates with Wilson 95\% intervals, paired differences with Wald 95\% intervals computed from the discordant trials, and exact McNemar tests, whose $P$ values in the ablation are Holm-adjusted over one family of \nHolm{} tests. The share of the BFS-to-oracle gap a policy closes is a ratio of two paired differences. When the policies are nested trial by trial (BFS success implies policy success implies oracle success), it is a binomial proportion and we give an exact Clopper--Pearson interval; otherwise a 95\% paired-bootstrap interval (4000 resamples; resamples with no gap are discarded). Counts of cases ``more than 2\,pp below BFS'' are point thresholds, not tests (at $n=1000$ a paired difference has a standard error of up to about 1\,pp). Paired differences with no losses use Wald intervals for simplicity; score intervals would be slightly wider. The purification$\times$routing grid and the 5$\times$5 ablation use $n=\nOne$ trials per configuration, the other grid experiments (including the 4$\times$4 and 6$\times$6 ablations) $n=\nMain$, and the coherence-time sweep and random-topology studies $n=1000$ per case (discrete-event sample sizes are given in Section~\ref{sec:des}): \nTotalTrials{} paired trials in \nConfigs{} configurations. Common random numbers make some configurations identical trial by trial (for example, the 5$\times$5, $r=3$ grid appears in several blocks). Where we state that two policies never differ, we also give the number of distinct trials in which they could have differed. Because the simulator implements the same monotone physics as the theory, agreement between simulated success and the slack is a consistency check of the code and the enumeration, not an independent test of the model; Section~\ref{sec:des} provides such a test.
+
+\textbf{Reproducibility.} All tables, figures and in-text numbers are generated by scripts from the per-trial results of the experiment harness; the simulator, harness, scripts and data are available in the repository given under Data Availability.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{\texorpdfstring{Purification $\times$ Routing}{Purification x Routing}}
+\label{sec:purif}
+
+Table~\ref{tab:headline} and Fig.~\ref{fig:purif} report success rates over grid size and purification rounds. The simulations agree with the regime theory in every configuration. In every configuration with $s\le0$, the oracle never succeeds where BFS fails, and in the bimodal model, BFS, $F^3/d$, both PG variants, both Dijkstra variants, both Q-CAST surrogates, and the oracle succeed on the same trials; only greedy highest-fidelity routing, which wanders off the single viable path, does worse. Over the \nGridCfg{} grid configurations of Sections~\ref{sec:purif}--\ref{sec:rescue} and~\ref{sec:noise}--\ref{sec:gate}, no policy beat the fixed route on any trial with $|\mathcal V|\le1$, and the routing headroom is positive in each of the \nRouteCfgAll{} configurations with $s\ge1$. As noted in Section~\ref{sec:method}, this is a consistency check rather than independent evidence.
+
+Where $s\ge1$, routing matters. On 5$\times$5 with three rounds, the oracle reaches \orFive\% against \bfsFive\% for BFS, a headroom of \headFive\,pp. The PG router reaches \adpFive\%, $+\gainFive$\,pp over BFS (95\% CI [\gainFiveLo, \gainFiveHi]); it fails on none of the trials on which BFS succeeds and closes \capFive\% of the gap (exact 95\% CI [\capFiveLo, \capFiveHi]), against \capFdFive\% for $F^3/d$. Over the configurations of Table~\ref{tab:headline} it closes at least \capOneMin\%; over all \nCapCfg{} routing-sensitive grid configurations of the bimodal model its point estimates range from \capMin\% to \capMax\% (lowest interval bound \capLoMin\%), the lowest at high noisy-link rates (Section~\ref{sec:noise}). The interaction between purification and routing appears as a change in slack: on 5$\times$5 the step from two to three rounds takes the network from infeasible directly to routing-sensitive, and on 7$\times$7 the fifth round turns a single viable path ($s=0$) into \VSevenFive{} viable paths and a \headSevenFive\,pp headroom. Greedy highest-fidelity routing reaches 0\% in most configurations and up to \hfMax\% only where the slack is large enough to absorb its detours; the fidelity-oblivious Q-CAST EXT metric always takes the minimum-hop path and so equals BFS.
+
+\input{tab_headline.tex}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_purification.pdf}
+\caption{Success rate versus grid size for one to five BBPSSW rounds per link ($p=5\%$, $n=\nOne$ paired trials per point; Wilson 95\% half-widths are at most \maxHalfWidth\,pp). The detour slack $s$ is printed under each grid size; shaded columns mark $s=0$ (all plotted policies coincide) and $s=-1$ (all fail). Dijkstra($-\log F$) and the exact oracle coincide.}
+\label{fig:purif}
+\end{figure*}
+
+\subsection{Noisy Links That Purification Can Rescue}
+\label{sec:rescue}
+
+In the bimodal model a noisy link never passes. To test Proposition~\ref{prop:regime} in a setting where noisy links can pass, we drew noisy-link fidelities from $\mathcal U(0.50,0.90)$, so that a noisy link near the top of the range purifies to above 0.96 with three rounds and many paths with noisy links pass ($n=\nMain$ per configuration, 4$\times$4 to 7$\times$7, $r=2$--5). The viable-path set is unchanged, because it is defined by the clean state, and so is the regime map. In the \tenIrrelCfg{} configurations with $|\mathcal V|\le1$ the oracle again never beats BFS, as the proposition requires. What changes is the behavior of the routers. The PG router now loses up to \tenAdpLossMax{} trials per configuration to BFS (\tenAdpLossTot{} in total), because a moderately noisy link can outscore a clean one in (\ref{eq:score}) through the distance and hop-projection terms, and where $s\ge1$ it closes only \capTenMin--\capTenMax\% of the gap. Dijkstra on raw fidelities disagrees with the oracle on \dijDiscTen{} trials, because the raw-fidelity product no longer separates usable from unusable links.
+
+\subsection{Global Link State Reaches the Oracle in the Bimodal Model}
+\label{sec:global}
+
+In the bimodal model, across all \nDijCfg{} configurations in which both were run, Dijkstra($-\log F$) and the exact oracle succeed on the same trials: no discordant trial among \nDijTrials. Many of these trials are uninformative (with $|\mathcal V|\le1$ any sensible router succeeds exactly when the fixed route does) or repeated across blocks by common random numbers; the informative ones, in which the oracle beats BFS in a routing-sensitive configuration, number \nDijInform{} after removing configurations that repeat others trial by trial. Section~\ref{sec:dij} explains why the agreement is likely in the bimodal model, and Section~\ref{sec:rescue} shows it breaking once noisy links can be rescued. With global link state, Dijkstra's algorithm was therefore optimal in every configuration of the bimodal model simulated, and the question for local routing is how much it gives up. The \emph{price of locality}, $\mathrm{SR}(\text{oracle})-\mathrm{SR}(\text{local})$, is \locFive\,pp on 5$\times$5 at three rounds (paired 95\% CI [\locFiveLo, \locFiveHi]).
+
+\subsection{Ablation}
+\label{sec:ablation}
+
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} decompose the gain of the PG router over $F^3/d$ at 5$\times$5 with three rounds ($n=\nAbl$). Lowering $\beta$ from 1 to 0.75 adds \ablBeta\,pp. The adaptive exponent on its own changes nothing: with $\beta=0.75$ it succeeds on exactly the same trials as without it, here and on 6$\times$6. 
+
+Clean links differ only slightly in raw fidelity ($\fCleanAx$ versus $\fCleanDg$), while at $\alpha=3$ a clean link already outscores any noisy one by at least $(\fCleanDg/0.55)^3\approx\alphaRatio$, so raising $\alpha$ to 3.8 changes the ratio between two clean links by only about 0.3\%, too little to change a ranking in these configurations. On 4$\times$4 the adaptive exponent adds a single trial. The trajectory term alone is within \tOnlyDiff\,pp of $\beta=0.75$, and adding it to $M$ lowers success slightly (\ablMTSR\% versus \ablMonlySR\%; \mtLosses{} trials lost, none gained, $P_{\rm Holm}=\mtp$). 
+
+With Manhattan distance, the hop-projection term $M$ is the only component with a substantial effect: $\beta=0.75$ plus $M$ reaches \ablMonlySR\%, $+\ablMonly$\,pp over $F^3/d$, identical on every trial to the PG router. Once $M$ is present, $\beta$ no longer matters: the PG router's success is the same for every $\beta\in[0.5,1]$ (Section~\ref{sec:robust}). Replacing Manhattan by Chebyshev distance without $M$ recovers part of the gain but also loses \ablChebL{} trials that $F^3/d$ wins; with Chebyshev distance, adding $M$ (the PG-hop variant) changes no decision on 5$\times$5 or 6$\times$6. In its final form, the PG router is thus, in effect, $F^3/d$ with a candidate-specific hop-projection penalty. Combined with the trajectory term, $\alpha$ wins \alphaTWins{} trials and loses none against the trajectory term alone ($P_{\rm Holm}=\alphaTp$), but the router excludes that term. Fig.~\ref{fig:ablation}b repeats the decomposition for three routing-sensitive configurations.
+
+\input{tab_ablation.tex}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.94\textwidth]{figs/fig_ablation.pdf}
+\caption{Ablation. (a) 5$\times$5, $r=3$ ($n=\nAbl$): success rate with Wilson 95\% intervals; dashed line: oracle. (b) Share of the BFS-to-oracle gap closed by each variant in three configurations with $s\ge1$, with 95\% intervals (exact where the policies are nested, paired bootstrap otherwise; Section~\ref{sec:method}).}
+\label{fig:ablation}
+\end{figure*}
+
+\subsection{Noise: The Depolarizing Strength Sets the Regime}
+\label{sec:noise}
+
+Link noise enters through two parameters: the depolarizing strength $p$, which lowers every clean link, and the noisy-link rate $q$, which sets how many links are unusable. Fig.~\ref{fig:noise} varies them separately at three rounds. With $q$ fixed (top row), raising $p$ lowers $F_{\rm c}$ and hence $s$, and success falls in steps exactly where $s$ changes. On 5$\times$5 the slack goes from \elevenFiveSlackOne{} at $p=1\%$ to 0 at $p=\elevenFiveFirstZero\%$ and $-1$ at $p=\elevenFiveFirstInf\%$; the abrupt ``noise cliff'' is a slack transition, predicted by (\ref{eq:profile}) without simulation. Between transitions, BFS success does not change with $p$, because it depends only on whether its single path is clean. With $p$ fixed (bottom row), raising $q$ leaves $s$ unchanged by construction: BFS degrades smoothly (on 5$\times$5 from \elevenBfsHi\% to \elevenBfsLo\%) while the oracle barely moves, so the headroom grows from \elevenHeadLo{} to \elevenHeadHi\,pp. In the bimodal model, the regime is set by the depolarizing strength and, by construction, the size of the routing gain by the noisy-link rate.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_noise.pdf}
+\caption{Link noise, decoupled ($r=3$, $n=\nMain$ per point). Top: depolarizing strength $p$ with the noisy-link rate fixed at $q=5\%$/km; the printed slack $s$ predicts every step. Bottom: noisy-link rate $q$ with $p=5\%$; $s$ is constant, BFS degrades and the routing headroom grows. Shaded: $s=0$ (all policies coincide) and $s=-1$ (all fail).}
+\label{fig:noise}
+\end{figure*}
+
+\subsection{Purification Latency and Memory Decoherence: A Design Chart}
+\label{sec:latency}
+
+With $R=\infty$ a purification round is free in time, so adding rounds can only help. With a finite raw-pair generation rate each round more than doubles the purification time $C_r/R$ in (\ref{eq:storage}), and the stored pair decoheres meanwhile. On 4$\times$4 at $T_2=0.1$\,s and $R=1$\,kHz the slack is \latFourRThree{} with three rounds, \latFourRFour{} with four and $\latFourRFive$ with five; on 5$\times$5 three rounds, routing-sensitive at $R=\infty$, become infeasible ($s=\latFiveRThree$). Because the slack is available in closed form, the whole design space can be mapped without simulation. Fig.~\ref{fig:designlaw} gives, for each grid size and generation rate, the smallest coherence time at which some number of rounds makes routing matter ($s\ge1$), and the number of rounds that achieves it. Three features stand out. First, the optimal number of rounds falls with the rate: on 5$\times$5 it is the search cap, six, at $R=\infty$ (where more rounds always help), but \dlFiveOnekR{} at 1\,kHz and \dlFiveHundredR{} at 100\,Hz. Second, the required $T_2$ grows steeply as $R$ falls and approaches an inverse dependence at low rates: on 5$\times$5 it is \dlFiveInf\,s at $R=\infty$, \dlFiveTenk\,s at 10\,kHz, \dlFiveOnek\,s at 1\,kHz and \dlFiveHundred\,s at 100\,Hz, a factor of \dlRatio{} between the last two. Third, the memory channel shifts the requirement by a factor of \chanFacDephLo--\chanFacDephHi{} (dephasing) and \chanFacDepolLo--\chanFacDepolHi{} (depolarizing) across rates but leaves the structure intact: at 100\,Hz the 5$\times$5 requirement is \dlFiveHundred, \dlFiveHundredDeph{} and \dlFiveHundredDepol\,s under the baseline map, per-qubit dephasing and per-qubit depolarizing, respectively. The regime map of Fig.~\ref{fig:slack}b is reproduced call for call (every grid from 4$\times$4 to 8$\times$8 and $r\le5$) under per-qubit dephasing for $T_2$ from \chanDephLo{} to \chanDephHi\,s, and under per-qubit depolarizing from \chanDepolLo{} to \chanDepolHi\,s, instead of 0.1\,s.
+
+Two modeling choices move these numbers. The required $T_2$ is roughly proportional to $\kappa$ at high rates: on 5$\times$5 it ranges from \kapLo{} to \kapHi\,s for $\kappa$ from 0.5 to 5\,ms/km at $R=\infty$, and from \kapLoOnek{} to \kapHiOnek\,s at 1\,kHz. Counting only the decoherence of the end-to-end pair is optimistic: if every link's pair decoheres in its memories for the whole purification time, the 5$\times$5 requirement with depolarizing memories at 1\,kHz rises from \optFiveOnekDepol{} to \pessFiveOnek\,s (with $r^*$ falling from \optFiveOnekDepolR{} to \pessFiveOnekR), and at 100\,Hz from \dlFiveHundredDepol{} to \pessFiveHundred\,s. The pessimistic accounting is computed for every memory channel (dashed curves in Fig.~\ref{fig:designlaw}). Within this model, the optimistic accounting is a lower bound on the requirement. The pessimistic one is an estimate rather than a strict upper bound: it does not charge the decoherence of input pairs while they wait for their partners during purification, which a simulation that resolves each memory's storage schedule includes. The discrete-event simulation of Section~\ref{sec:des} does so: it needs \desTratioPhysLo--\desTratioPhysHi{} times the optimistic $T_2$ on 5$\times$5 under the per-qubit channels and places the requirement between the two accountings in every case simulated (open markers in Fig.~\ref{fig:designlaw}b). For design, we therefore recommend the pessimistic value as the conservative one and the closed form as the optimistic one; the number of rounds is better taken from the closed form, which the simulation follows (Section~\ref{sec:des}). Heralded entanglement generation rates demonstrated between matter qubits range from a few hertz to a few hundred hertz \cite{pompili2021realization, stephenson2020high}, with fidelities below the 0.96 assumed here; at about 100\,Hz, routing matters on these grids only with memories that hold an entangled pair for seconds to tens of seconds, and at a few hertz for far longer.
+
+A Monte Carlo run of \nThirteen{} configurations (three rates and the two per-qubit channels, 4$\times$4 to 6$\times$6, $r=1$--4, $T_2=0.1$\,s, $n=\nMain$) reproduces the closed-form slack in every case, and Dijkstra matches the oracle on every trial. Most of these configurations have $s\le0$, and none lies near the low-rate end of Fig.~\ref{fig:designlaw}, so the run checks the implementation of the latency and channel models rather than the design curves themselves.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_design_law.pdf}
+\caption{Design chart (BBPSSW, deterministic storage). Smallest memory coherence time $T_2$ at which routing can matter ($s\ge1$) versus the raw-pair generation rate per link $R$, minimized over $r\le6$ rounds; digits give the optimal number of rounds $r^*$ (in (a) for 4$\times$4, below the curve, and 8$\times$8, above it; in (b) for the baseline map; six at the highest rates is the search cap); small open markers mark the dashed curves. Solid: closed form, (\ref{eq:profile})--(\ref{eq:slack}), optimistic accounting; dashed: pessimistic accounting in which every link's pair decoheres during purification; $\kappa=2$\,ms/km. (a) Baseline memory map (\ref{eq:mem}), grid sizes 4$\times$4 to 8$\times$8. (b) 5$\times$5 under the three memory channels; large open markers: discrete-event simulation (Section~\ref{sec:des}, best of three and four rounds, 95\% intervals, plotted slightly left of their rate), which needs \desTratioPhysLo--\desTratioPhysHi{} times the optimistic $T_2$ under the per-qubit channels and lies between the two accountings in every case.}
+\label{fig:designlaw}
+\end{figure*}
+
+\subsection{Delivery Rate}
+\label{sec:rate}
+
+Success probability per request does not show what an extra purification round costs in throughput. Table~\ref{tab:rate} converts the finite-rate Monte Carlo results into the rate of delivered pairs that meet $F_{\rm th}$, for two limiting cases (first-order estimates). If only one end-to-end attempt is in flight at a time, each attempt takes the storage time $C_r/R+\kappa D_{\min}$ of (\ref{eq:storage}), so the rate is $\mathrm{SR}/(C_r/R+\kappa D_{\min})$. With enough memory per link to keep about $1+R\kappa D/C_r$ attempts in flight (each needing the $r+1$ or more memories per link end of Section~\ref{sec:model}), attempts are limited only by the slowest link's raw-pair supply, and the rate rises to the ceiling $\mathrm{SR}\cdot R/C_r$. For the one-at-a-time rate, the extra round that makes routing matter pays only at high generation rates and only if the router uses the extra paths. On 4$\times$4 at 10\,kHz, where $\kappa D_{\min}\gg C_r/R$, three rounds deliver \rateFourThreeSig{} pairs/s with PG or the oracle against \rateFourTwoSig{} for two rounds, but only \rateFourThreeBfsSig{} with BFS. At 1\,kHz two rounds win, \rateFourTwoSigOnek{} against \rateFourThreeSigOnek{} pairs/s for the oracle. On the multiplexed ceiling, the fewest feasible rounds always win in Table~\ref{tab:rate}, even though that design leaves routing irrelevant ($s=0$): on 4$\times$4 at 10\,kHz, \rateFourTwoGen{} against \rateFourThreeGen{} pairs/s. This holds whenever an extra round less than doubles the success probability, since $C_r$ roughly doubles per round, and a fourth round accordingly halves the ceiling (\rateFiveFourGen{} against \rateFiveThreeGen{} pairs/s for the oracle on 5$\times$5). For a fixed number of rounds, routing raises both rates in proportion to success probability, by construction, since the denominators are common to all policies (on 5$\times$5 at three rounds and 10\,kHz, one at a time: \rateFiveBfsSig, \rateFivePgSig{} and \rateFiveOrSig{} pairs/s for BFS, PG and the oracle). Adding a round in order to create the routing opportunity pays in throughput only at high generation rates. Both estimates are for a single request; contention between requests would lower them.
+
+\input{tab_rate.tex}
+
+\subsection{Memory Coherence Time}
+\label{sec:t2}
+
+Fig.~\ref{fig:coherence} and Table~\ref{tab:design} report the Monte Carlo sweep of $T_2$ from 10\,ms to 5\,s at $R=\infty$ for 4$\times$4 to 7$\times$7 and one to four rounds (\nTtwoCfg{} configurations). $T_2$ and $r$ trade off: fewer rounds require a longer-lived memory, and for each grid size and number of rounds there is a coherence time below which every router fails. The slack again predicts the regime in every configuration (where $|\mathcal V|\le1$, \tTwoDisc{} trials in which the oracle beats BFS). The routing headroom peaks at \tTwoPeak\,pp and is confined to the region where $s\ge1$. Shortest-path routing never reaches 90\% anywhere in the sweep (at most \bfsMaxTtwo\%), because its success is bounded by the probability that its single path is clean. At $q=5\%$/km a 90\% reliability target for these corner-to-corner requests is therefore unreachable without detour routing, whatever the memory quality; better memories help by creating the slack that routing then exploits.
+
+\input{tab_design.tex}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_coherence.pdf}
+\caption{Memory coherence time, Monte Carlo ($R=\infty$, $n=1000$ per cell). (a) Smallest swept $T_2$ at which the oracle reaches 90\% success, per grid size and number of rounds; missing points are not reached for $T_2\le5$\,s, and shortest-path routing never reaches 90\%. (b) 5$\times$5, baseline map: detour slack $s$ and routing headroom (oracle minus BFS, in pp) over $T_2$ and rounds. The headroom is nonzero exactly where $s\ge1$.}
+\label{fig:coherence}
+\end{figure*}
+
+\subsection{Gate Error Moves the Threshold}
+\label{sec:gate}
+
+With imperfect local operations purification saturates (Fig.~\ref{fig:physics}b), so the threshold depends on gate quality. Table~\ref{tab:gate} shows that on 5$\times$5 with three rounds the slack is \gateSTZero{} with ideal gates but \gateSTOne{} already at $\epsilon=0.1\%$, which removes any benefit from routing, and $\epsilon=1\%$ makes three rounds infeasible ($s=\gateSTTen$). A fourth round keeps $s\ge1$ up to $\epsilon=0.5\%$. Gate fidelity during purification is therefore part of the design rule: three-round purification makes routing worthwhile on this grid only with two-qubit errors below 0.1\%, and four rounds tolerate two-qubit errors up to 0.5\%.
+
+\input{tab_gate.tex}
+
+\subsection{Random Geometric Topologies}
+\label{sec:hetero}
+
+To test whether the conclusions depend on the grid, we generated random geometric networks of 36 nodes on a 5$\times$5\,km square with a 1.4\,km connection radius, made connected by adding the shortest links between components (mean degree \hetDegLo--\hetDegHi, link lengths \hetLenLo--\hetLenHi\,km, \hetLongFrac\% of links longer than 1.4\,km), selected source--destination pairs stratified by hop distance 2--6, and ran each with two, three and four rounds. Topologies 1--6 (\nHetCases{} cases) were used during development; topologies 7--12 (\nHeldCases{} cases) were generated after the routers were fixed (Table~\ref{tab:hetero}, Fig.~\ref{fig:hetero}). The minimum-hop path need not be unique here, so we classify cases by $|\mathcal V|$ rather than $s$.
+
+The simulations agree with Proposition~\ref{prop:regime} in every case: with $|\mathcal V|=0$ all policies fail, and with $|\mathcal V|=1$ no policy exceeds BFS, which in every such case takes the single viable path (the held-out topologies contain only one such case). Dijkstra($-\log F$) again equals the oracle on every trial. Local routing, however, does not transfer unchanged. On the development topologies, where $|\mathcal V|\ge2$, the PG router is more than 2\,pp worse than BFS in \hetWorseFull{} cases and $F^3/d$ in \hetWorseFd{}, some of them collapsing to near zero: the geometric distance term leads them into dead ends, the void problem noted above. Where $|\mathcal V|=1$, every local router can only lose, and all three do in some of the \nHetOne{} cases, including PG-hop in \hetWorseHopOne. The hop-distance variant removes the void failures where $|\mathcal V|\ge2$ (\hetWorseHop{} cases more than 2\,pp worse than BFS) and closes a median \hetHopCapMed\% of the headroom. On the held-out topologies, it is never more than 2\,pp worse than BFS (\heldWorseHop{} cases, against \heldWorseFull{} for the PG router and \heldWorseFd{} for $F^3/d$), and it closes a median \heldHopCapMed\% of the headroom (10th percentile \heldHopCapPten\%). On grids, where the Manhattan distance already tracks the remaining path well, it is up to \hopWorseMax\,pp weaker than the Manhattan version in some configurations and up to \hopBetterMax\,pp stronger in others (Table~\ref{tab:headline}).
+
+\input{tab_hetero.tex}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_hetero.pdf}
+\caption{Random geometric topologies. (a) One development topology. (b), (c) Gain over shortest-path routing for every case, grouped by the number of viable paths, on the development and held-out topologies. With $|\mathcal V|\le1$ no policy gains; with $|\mathcal V|\ge2$ the oracle (equal to Dijkstra) gains, the hop-distance router (PG-hop) follows it closely, and the geometric-distance router (PG) sometimes collapses.}
+\label{fig:hetero}
+\end{figure*}
+
+\subsection{Continuous Link Quality}
+\label{sec:continuous}
+
+In the bimodal model, a link is either clean or unusable, which is what makes $\mathcal V$ informative (Section~\ref{sec:regime}) and routing on clean links easy. To test how much of the picture depends on that structure, we replaced it by continuously varying links (Supplementary Table~\ref{S-tab:continuous}): every link's depolarizing strength is drawn independently from a gamma distribution with the default mean of 5\% and coefficient of variation $c_v\in\{0.5,1,2\}$, with no separately noisy links (\contNcfg{} configurations, 4$\times$4 to 7$\times$7, two to five rounds, \contNtrials{} paired trials). Three conclusions change. First, the slack computed at the mean strength no longer marks where routing matters. Where it gives $s\le0$, routing still gains at least 1\,pp in \contHeadNomZeroCfg{} of \contNomZeroN{} configurations, and by up to \contHeadNomZeroMax\,pp (\contExN$\times$\contExN{} with \contExR{} rounds and $c_v=\contExC$: BFS \contExBfs\%, oracle \contExOr\%), because links better than the mean open detours that the nominal map rules out. Conversely, where it gives $s\ge1$ the headroom is below 1\,pp in \contOneLowCfg{} of \contOneN{} configurations, mostly at $c_v=0.5$, where links rarely break. Proposition~\ref{prop:regime} still holds with $\mathcal V$ defined at each link's best state ($p_e=0$, a noiseless link), and it still rules out routing where even then at most one path is viable (6$\times$6 and 7$\times$7 with two rounds, where every policy ties); elsewhere that $\mathcal V$ is large and its best states are rarely approached, so it no longer discriminates, and screening needs the realized link states or a quantile version of $\mathcal V$. 
+
+Second, the local router's share of the gain becomes erratic. In the configurations with at least 1\,pp of headroom, PG closes \contGapWideLo--\contGapWideHi\% of the gap at $c_v=2$ and \contGapMidLo--\contGapMidHi\% at $c_v=1$; at $c_v=0.5$, where the headroom is small, it does not beat BFS in any of the \contSensNarrowN{} such configurations and loses clearly on 7$\times$7 with four rounds (\contWorstPg\% against \contWorstBfs\%). PG-hop is more robust where links are nearly alike ($\contHopGapNarrowLo$ to \contHopGapNarrowHi\% at $c_v=0.5$) and at $c_v=1$ (\contHopGapMidLo--\contHopGapMidHi\%), and similar to PG at $c_v=2$ (\contHopGapWideLo--\contHopGapWideHi\%). 
+
+Third, Dijkstra($-\log F$) no longer coincides with the oracle trial by trial (they differ in \contDijDiscCfg{} of \contNcfg{} configurations) but stays within \contDijGapMax\,pp of it. The regime maps and the local router's gap closure are therefore results for links that are either good or broken; the recommendation to route on global link state, and the oracle as a ceiling, carry over.
+
+\subsection{Robustness}
+\label{sec:robust}
+
+\textbf{Attenuation length.} Halving $L_{\rm att}$ from 100 to 50\,km lowers clean-link fidelity only slightly, but it moves the knife-edge configurations: the 5$\times$5 grid at three rounds, whose margin is $\marginFive$, drops from $s=1$ to $s=\attFiveSFifty$, and every policy's success collapses to the BFS value of \attFiveFifty\%. On 4$\times$4 the slack falls from \attFourSHundred{} to \attFourSFifty{} and the PG router loses \attFourAdpDrop\,pp. Attenuation, like every parameter except the noisy-link rate, matters for the regime exactly when it moves the slack, and the margin $\delta$ in Table~\ref{tab:headline} shows how close each configuration is to such a move.
+
+\textbf{Router parameters.} On 5$\times$5 at three rounds ($n=\nMain$ per value, a different trial set from Table~\ref{tab:headline}), the PG router's success is \sensFlat\% for every $\alpha_1\in[0.5,3]$, every $\tau\in[5,30]$ and every $\beta\in[0.5,1]$, and \sensBetaTop\% at $\beta=1.125$; in the trajectory variant it is \sensGamma\% for every $\gamma\in[0,0.25]$. Only the presence of $M$, not its scale within $\tau\in[5,30]$, matters, consistent with the ablation.
+
+\textbf{Sensitivity to the congestion term.} Background flows enter only through the congestion term $\bar Q$ in (\ref{eq:score}); they do not consume memories or links in this model. With 0 and 10 background flows the PG router succeeds on \loadAdpZero\% and \loadAdpTen\% of trials (exact McNemar $P=\loadAdpP$), and $F^3/d$ on \loadFdZero\% and \loadFdTen\% (paired McNemar $P\loadFdP$): the congestion term perturbs the ranking enough to change some decisions, which is a sensitivity of the score, not a model of contention (Section~\ref{sec:discussion}).
+
+\subsection{Discrete-Event Validation}
+\label{sec:des}
+
+The agreement reported so far is between the closed form and a simulator that implements the same scalar physics (Section~\ref{sec:method}). To test the model rather than its implementation, we re-evaluated the regime calls in a discrete-event simulation built on the kernel of SeQUeNCe 1.3 \cite{wu2021sequence}: its event scheduler and its density-matrix quantum manager. The protocol logic on top of the kernel was written separately from the scalar simulator. Purification and swapping are gate circuits with Born-rule outcomes, decoherence and gate noise are Kraus channels, and the twirl is the average over the 24 operations $C\otimes\bar C$, with $C$ one of the 24 single-qubit Clifford operations and $\bar C$ its complex conjugate; no closed-form recurrence is used. Swap noise enters as a single-qubit depolarizing channel with parameter $\lambda_{\rm s}$ at each Bell-state measurement. The simulation shares with the scalar model its inputs (the clean-link fidelity $F_{\rm c}(\ell)$, the sampled link and swap-failure realizations, $\lambda_{\rm s}$ and $\kappa$), the rule that links with $F\le\tfrac12$ are not purified, and the routers' paths; it replaces the closed-form physics and, in Mode~R below, the storage-time model.
+
+The simulation runs in two modes. \emph{Mode~F} reproduces the model's assumptions: twirled BBPSSW, instantaneous purification and messaging, and storage $\kappa D_P$ charged to the delivered pair only. It can disagree with the closed form only through an error in the algebra or in its implementation. \emph{Mode~R} resolves the storage time. Raw pairs are heralded on each link as a Poisson process of rate $R$; each link runs the nested recurrence, so an input pair waits for its partner, and a failed round discards both pairs while generation continues; a link that holds its purified pair stops generating and holds that pair without cutoff; purification outcomes and swap results travel as classical messages at $2\times10^5$\,km/s; a node swaps as soon as both of its links are ready; memories are unlimited; every stored pair decoheres for exactly its own storage time; and the delivered pair is still stored for $\kappa D_P$. The baseline map (\ref{eq:mem}) is not a per-qubit channel; Mode~R applies it to every stored pair as a two-qubit channel, so we base physical conclusions on the per-qubit channels.
+
+A Mode~R clean-path profile evaluates, for each $k$, one representative path of each axial/diagonal composition with $h^*+k$ hops ($k\le4$ for BBPSSW, $k\le8$ for DEJMPS) over \desNdeliv{} seeded deliveries, and takes $F^*(k)$ as the best composition's mean delivered fidelity; regime calls use this mean. A coherence-time threshold is the log-linear interpolation of the crossing of $F_{\rm th}$ on a grid of $T_2$ from 0.5 to 16 times the closed-form value, with a 95\% interval from 1000 bootstrap resamples of the deliveries. The run is seeded; a sample of it reproduces bit for bit on a second platform.
+
+\textbf{Mode~F.} The simulation reproduces every clean-path fidelity of Section~\ref{sec:regime} to \desPFmaxdiff{} and all \desNcells{} regime calls of Supplementary Table~\ref{S-tab:des} (5$\times$5 and 6$\times$6, three and four rounds, three memory channels), as well as the \desNgateCells{} calls with gate error of Supplementary Table~\ref{S-tab:desgate}. Evaluating the paths of BFS, $F^3/d$, PG, Dijkstra($-\log F$) and the oracle on the \desSoneN{} trials of the 5$\times$5, $r=3$ row of Table~\ref{tab:headline} reproduces each policy's success on every trial (\desSonePairs{} trial--policy pairs). The scalar simulator is therefore consistent with a separate implementation of the same physics; the remaining question is whether that physics is adequate.
+
+\textbf{Storage resolved.} At $R=10^5$\,Hz and the coherence times of Supplementary Table~\ref{S-tab:des}, all \desPRFastN{} calls agree with the closed form at the same $R$, and the delivered fidelity of the best path of each length is \desPRFastdFlo--\desPRFastdFhi{} lower. At $R=10^4$\,Hz it is \desPRSlowdFlo--\desPRSlowdFhi{} lower, and only \desPRSlowAgree{} of \desPRSlowN{} calls agree. All \desPRSlowFlipN{} changes lower the slack by one, and among the nine calls with $s\ge0$ they are exactly those with the smallest upper margins at that rate: in the closed form their deciding $F^*(s)$ lies \desPRSlowFlipMarginLo--\desPRSlowFlipMarginHi{} above the threshold, against \desPRSlowUnchMarginLo--\desPRSlowUnchMarginHi{} for the four that hold. The shift is systematic, not statistical, and because it only lowers fidelity, the upper margin $F^*(s)-F_{\rm th}$, rather than the two-sided $\delta$, measures how much of it a call can absorb. Resolved timing also makes a fixed path's delivered fidelity random, with standard deviation \desPRFastSDlo--\desPRFastSDhi{} at $10^5$\,Hz, comparable to the smallest margins in Table~\ref{tab:headline}, and \desPRSlowSDlo--\desPRSlowSDhi{} at $10^4$\,Hz.
+
+\textbf{The design chart.} At slow generation the closed form is optimistic (Table~\ref{tab:desdesign}, Fig.~\ref{fig:designlaw}b). On 5$\times$5 at $R=100$\,Hz and 1\,kHz with three or four rounds, the coherence time at which the simulation makes the request routing-sensitive is \desTratioPhysLo--\desTratioPhysHi{} times the closed-form value at the same number of rounds under the per-qubit channels (\desTratioLo--\desTratioHi{} including the baseline map) at $\kappa=2$\,ms/km, and \desTratioNoKapPhysLo--\desTratioNoKapPhysHi{} times (\desTratioNoKapLo--\desTratioNoKapHi{} including the baseline map) without the $\kappa D_P$ term. This is consistent with the accounting that Section~\ref{sec:latency} calls optimistic: in the simulation, input pairs wait during purification and every link's pair decoheres until it is swapped. The simulated requirement lies between the optimistic and the pessimistic accounting in all \desBrFiveIn{} cases on 5$\times$5 (three channels, two rates, two round counts). On 6$\times$6 (four and five rounds) and 7$\times$7 (five rounds) the factor grows to \desSixRatioLo--\desSixRatioHi{} under the per-qubit channels, and the requirement again lies between the two accountings in all \desBrSixIn{} cases (Supplementary Table~\ref{S-tab:dessix}). The ordering of round counts survives where the simulation can resolve it, and it follows the closed form rather than the pessimistic accounting: at 1\,kHz four rounds need less coherence time than three under every channel, with non-overlapping intervals, and on 6$\times$6 four rounds beat five, both as the closed form predicts, whereas the pessimistic accounting favors three rounds at 1\,kHz for the baseline map and, narrowly, for depolarizing memories; at 100\,Hz the intervals for three and four rounds overlap. These factors belong to the simulated schedule (Poisson heralding, symmetric recurrence, swapping as soon as possible, no cutoffs, unlimited memories); cutoff policies could lower them.
+
+\input{tab_des_designchart.tex}
+
+\textbf{Routing with resolved timing.} Table~\ref{tab:desrouting} evaluates the routers' paths in Mode~R at $R=1$\,kHz and $\kappa=2$\,ms/km, with $n=\desStwoN$ paired trials per setting. It uses two coherence times per channel, taken from the simulation itself: one at which the mean clean-path fidelities yield $s=0$ and one at which they yield $s=1$, each verified on clean paths before use. Success is judged on each delivery's own fidelity. Where $s=1$, the routing headroom is \desHeadOneLo--\desHeadOneHi\,pp, close to the \headFive\,pp of the scalar model, and PG closes about \desPgCapLo\% of it. Where $s=0$, it is not zero but \desHeadZeroLo--\desHeadZeroHi\,pp (exact McNemar $P<10^{\desHeadZeroPexp}$ under every channel). The extra successes are one-hop detours on clean links whose mean fidelity (\desZeroFoneLo--\desZeroFoneHi, about 0.014 below the threshold) is too low but which pass in \desDetourPassLo--\desDetourPassHi\% of attempts, because the storage time varies from delivery to delivery. This is the softening anticipated in Section~\ref{sec:regime}: with random timing, the class $|\mathcal V|=1$ is exact only with $\mathcal V$ taken at the shortest realizable storage time. 
+
+To see how the residual headroom depends on the distance from the boundary, Table~\ref{tab:dessoft} repeats the depolarizing setting at six coherence times across it ($n=\desSoftN$ each). With the mean detour fidelity \softFarMargin{} below the threshold, the residual headroom vanishes (\softFarHead\,pp, $P=\softFarP$); closer to the threshold it grows continuously, to \softHeadMax\,pp at \softNearMargin{} below it, and it keeps growing above the threshold (\softAboveHeadHi\,pp at the highest coherence time swept) toward the routing-sensitive value of Table~\ref{tab:desrouting}. The regime boundary is therefore soft over a band of a few hundredths in fidelity below the threshold, comparable to twice the delivery-to-delivery standard deviation of the detour's fidelity (\softBand); outside that band the calls of the scalar model hold. With resolved timing, the scalar model's oracle is also no longer always the best path: in \desDijBeatsOracleN{} of the \desStwoSettings{} settings of Table~\ref{tab:desrouting} Dijkstra($-\log F$) succeeds on a few more trials, by at most \desDijBeatsMax\,pp, which is not significant. Where $s=1$, routing raises the delivery rate from \desRateBFSLo--\desRateBFSHi{} to \desRateOrLo--\desRateOrHi{} pairs per second of attempt time (Supplementary Table~\ref{S-tab:deslatency}).
+
+\input{tab_des_routing.tex}
+\input{tab_des_soft.tex}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_des_profiles.pdf}
+\caption{Discrete-event simulation: best clean-path fidelity $F^*(k)$ with $k$ extra hops on 5$\times$5 with three rounds (baseline map, $T_2=0.1$\,s). Mode~F with twirled BBPSSW coincides with the closed form (\ref{eq:profile}); DEJMPS keeps $F^*(k)$ above $F_{\rm th}$ up to the enumeration depth ($k=8$); bilateral CNOTs without twirl or DEJMPS rotation detect only bit flips and are infeasible; Mode~R at $R=10^4$\,Hz lowers every $F^*(k)$ and turns $s=1$ into $s=0$.}
+\label{fig:desprofiles}
+\end{figure}
+
+\textbf{Purification protocol and gate noise.} The regime maps are specific to twirled BBPSSW (Fig.~\ref{fig:desprofiles}). Replacing it by DEJMPS \cite{deutsch1996dejmps} (Bell-diagonal states, no twirl, ideal gates) raises $F^*(0)$ on 5$\times$5 with three rounds from \desFzeroBBFiveThree{} to \desFzeroDJFiveThree, and the slack reaches the simulation's enumeration depth ($s\ge\desDJminSlack$) in every cell of Supplementary Table~\ref{S-tab:des}, including 6$\times$6 with three rounds, which is infeasible with BBPSSW. To locate the boundary, we extended the closed form to DEJMPS: swapping and the memory channels act on the three Pauli correlations of a Bell-diagonal state component-wise, so the composition argument of Corollary~\ref{cor:grid} applies to each correlation (its conditions hold for each one at the defaults), and we certify every slack by an explicit path (Supplementary Section~\ref{S-sec:supp-dejmps}). It is consistent with every DEJMPS call of the simulation in Supplementary Table~\ref{S-tab:des}, all of which reach the simulation's enumeration depth. At the defaults, DEJMPS makes every grid from 4$\times$4 to 8$\times$8 routing-sensitive with \djRoute{} rounds ($s=\djSlackTwoLo$--$\djSlackTwoHi$), where BBPSSW needs \bbRouteLo{} to \bbRouteHi, and from three rounds on its slack stops growing, because the purified links are then nearly perfect (every correlation at least \djCorrMin) and the swap factor and memory decay limit the delivered fidelity (Supplementary Table~\ref{S-tab:djmap}). Each DEJMPS round still roughly doubles the raw-pair cost (\djPairsTwo{} raw pairs per purified diagonal link at $r=2$ and \djPairsThree{} at $r=3$). The advantage survives gate error (Supplementary Table~\ref{S-tab:desgate}): at $\epsilon=0.5\%$ the DEJMPS slack is at least \desGateHalfDJmin{}, against \desGateHalfBBmin{} to \desGateHalfBBmax{} for BBPSSW, and at $\epsilon=1\%$ it is \desGateOneDJmin--\desGateOneDJmax{} while every BBPSSW configuration is infeasible. Without twirl or DEJMPS rotation, bilateral CNOTs detect only bit flips, and no configuration is feasible. With resolved timing (5$\times$5, three rounds, 100\,Hz and 1\,kHz) DEJMPS needs a coherence time \desDJBBLo--\desDJBBHi{} times shorter than BBPSSW in the same simulation (at 100\,Hz with depolarizing memories, \desDJHundredDepol{} against \desBBHundredDepol\,s; Table~\ref{tab:desdesign} and Supplementary Table~\ref{S-tab:desdejmps}). The framework of Section~\ref{sec:regime} carries over, but the round counts in this paper are BBPSSW round counts.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Design rule.} For a given topology and request, compute the viable-path set, or on grids the detour slack from (\ref{eq:profile}), before choosing a routing algorithm. If $|\mathcal V|=0$, routing cannot help: only more purification rounds, a better purification protocol, better memories or gates, shorter links, or multi-path distillation can. If $|\mathcal V|=1$, a fixed route is optimal and a routing algorithm can only lose, as long as storage times are close to deterministic; with random generation times this class becomes soft near the boundary, where the residual headroom grows continuously from zero, \softFarMargin{} below the threshold, to \softHeadMax\,pp just below it in the discrete-event simulation (Section~\ref{sec:des}). Only if $|\mathcal V|\ge2$ does the routing algorithm matter, and then global link-state routing on $-\log F$ reached the oracle in every configuration simulated in the bimodal model; since this is not guaranteed, the exact objective should be used where it matters. Adding purification rounds, each of which needs at least one more memory per link end, is the main lever for creating slack in this architecture, but only while purification is fast compared with memory decoherence: the useful number of rounds is finite and depends on the generation rate, the coherence time and the timing constant $\kappa$ (Fig.~\ref{fig:designlaw}). The chart's coherence times are optimistic: at the same number of rounds the discrete-event simulation needs \desTratioPhysLo--\desSixRatioHi{} times the closed-form value at 0.1--1\,kHz; the pessimistic accounting bracketed every simulated requirement and is the conservative design value, while the closed form gives the better choice of rounds (Section~\ref{sec:des}). With DEJMPS, \djRoute{} rounds suffice on every grid studied. If throughput rather than per-request reliability is the goal, the fewest rounds that keep the request feasible are usually preferable, even though they leave routing irrelevant; the extra round pays only at high generation rates and with a router that uses the extra paths (Section~\ref{sec:rate}). Because many regime calls sit within a few thousandths of the threshold (Table~\ref{tab:headline}), the margin $\delta$ should be reported with any such prediction.
+
+\textbf{Price of locality.} When global link state is unavailable, for example because it cannot be refreshed within the memory coherence time, a local rule must be used. On grids in the bimodal model the PG router closes \capMin--\capMax\% of the achievable gain and never did worse than BFS on any trial; with rescuable noisy links it closes only \capTenMin--\capTenMax\% and loses some trials to BFS, and on irregular topologies it must use hop distance to avoid void failures. With continuously varying links it closes \contGapMidLo--\contGapMidHi\% of the gap at $c_v=1$ and \contGapWideLo--\contGapWideHi\% at $c_v=2$, and does worse than BFS when links are nearly alike (Section~\ref{sec:continuous}). Characterizing the price of locality more generally, and designing local rules with guarantees, are open problems that the oracle makes measurable.
+
+\textbf{Scope and limitations.} We study single-path delivery in the per-link purify-then-swap architecture with a fixed number of rounds on every link. End-to-end distillation over several paths escapes Proposition~\ref{prop:regime} (Section~\ref{sec:regime}), joint scheduling of swapping and distillation can outperform per-link purification \cite{lavi2026oneshot}, and adaptive per-link round counts would change $\mathcal V$; Proposition~\ref{prop:regime} carries over to any fixed (realization-independent) policy for creating each link's state for which (A) holds, since it uses only monotonicity, but the closed form (\ref{eq:profile}) does not. The model is scalar: all states are Werner states, which is exact only under twirling. The baseline memory map (\ref{eq:mem}), used for the headline results, is not a physical channel for mixed states and is optimistic; per-qubit memories need about 2.1--3.6 times its $T_2$ for the same regime map. Each link end must hold the $r+1$ or more pairs that $r$ recurrence rounds require; we assume these memories are available. The regime maps are specific to twirled BBPSSW. A protocol that converges faster, such as DEJMPS \cite{deutsch1996dejmps}, raises $w_{\rm ax}$ and $w_{\rm dg}$ for the same number of rounds; if its output is twirled to Werner form, Proposition~\ref{prop:regime} and Corollary~\ref{cor:grid} apply unchanged with those values. Without twirling, the states are Bell-diagonal, assumption (A) must be stated for the Pauli correlations rather than the fidelity, and the closed form applies to each correlation; Section~\ref{sec:des} shows the boundaries moving to two rounds on every grid studied. Storage times are deterministic; with random generation times, the regime classes are exact only with $\mathcal V$ taken at the shortest realizable storage time (Section~\ref{sec:regime}), and Section~\ref{sec:des} measures the resulting softness. Storage time (\ref{eq:storage}) is phenomenological: it accounts for path length and purification latency but not the individual storage schedule of each of the $2h$ memories, the waiting of input pairs during purification, or classical-control delays beyond $\kappa$. Swap failures are drawn per swap position, a modeling convenience that makes them unavoidable by detours; with failures attached to nodes, a router with foreknowledge could route around them. Each request is routed in isolation, so contention for memories and links is not modeled, and the delivery rates of Section~\ref{sec:rate} are single-request first-order estimates that ignore queueing and latency distributions; the higher of them assumes memory multiplexing that the model does not otherwise include. The bimodal model makes routing on clean links easy for any fidelity-aware rule, and it makes $\mathcal V$ informative, because the clean state is attained with probability at least 0.8 (Section~\ref{sec:regime}). The rescue experiment and the continuous-link experiment of Section~\ref{sec:continuous} remove that structure, and there the local router's share of the gap falls and the regime maps no longer predict where routing matters. Correlated or time-varying link noise deserves study. The grid and random-topology networks have at most 64 nodes. The grid closed form concerns corner-to-corner requests, where the minimum-hop path is unique; for other requests the viable-path set must be enumerated, as in Section~\ref{sec:hetero}. Many regime calls have small margins $\delta$ (Table~\ref{tab:headline}), so they can flip under modeling changes of the size discussed here. The discrete-event check of Section~\ref{sec:des} uses one simulation kernel with protocol logic written by us, the paper's link and swap-failure inputs, and swap-as-soon-as-possible scheduling without memory cutoffs or limits on the number of memories per node; a second, independently written stack such as NetSquid \cite{coopmans2021netsquid}, cutoff and memory-limited scheduling, and hardware validation remain future work.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Whether a routing algorithm can improve entanglement delivery is decided by the physics before any algorithm runs: by the number of paths that could meet the fidelity target if their links were in their best state. On grids, whether this number is zero, one or at least two follows from a closed form, the detour slack, which we derived and proved. It rests on an elementary pre-screening condition: for single-path delivery, storage times fixed by the path and any link noise that only degrades links, routing can help only if at least two such paths exist, and does help whenever noise can break them. Across grid size, purification rounds, noise, rescuable noisy links, memory coherence time, generation rate, gate error and random geometric topologies, this predictor agreed with a simulator implementing the same physics in every configuration. A discrete-event, density-matrix simulation confirmed every call under the model's assumptions and showed what the scalar model leaves out: with each memory's storage time resolved, the required coherence time is \desTratioPhysLo--\desSixRatioHi{} times the closed-form value, still within a pessimistic accounting; calls with small upper margins shift systematically; and within a few hundredths of the threshold the calls become soft, with a residual headroom that grows continuously to \softHeadMax\,pp. At $F_{\rm th}=0.8$ each BBPSSW round extends the routing-sensitive regime by about one grid size (DEJMPS needs only \djRoute{} rounds on every grid studied), but only while purification is fast compared with memory decoherence, which turns the round count into a design variable with an optimum set by the generation rate and the coherence time. 
+
+Inside the routing-sensitive regime, global link-state routing on $-\log F$ matched an exact oracle in every simulated configuration of the bimodal model, though not by construction, and a local greedy router with a hop-projection term recovered most of the attainable gain on grids, less when noisy links can be rescued, and on irregular topologies only in its hop-distance form. With continuously varying link quality the regime maps no longer locate the gain and the local router becomes unreliable, while global routing stays within \contDijGapMax\,pp of the oracle. For links that are either good or broken, the practical recommendation is to compute the slack, with its margin and under the pessimistic storage accounting, first; to invest in hardware or a better purification protocol when it is not positive; and to use routing on the exact end-to-end objective when it is; with continuously varying links, the realized link states or a quantile version of the viable-path set must be used instead.
+
+\section*{Data Availability}
+The simulator, experiment harness, figure and table scripts, per-trial results, and the discrete-event simulation with its stored full run are available at \url{https://github.com/abdullah03-dot/detour-slack}.
+
+\section*{Acknowledgment}
+[The authors used Claude (Anthropic) for brainstorming, rechecking, and generating figure scripts. The remaining simulation and analysis code was developed locally using Qwen-3.8:27B and DeepSeek via a harness. All writing and final verification were performed by the authors, who designed the study, reviewed and verified all code, results, and text, and take full responsibility for the content of this article.]
+
+\begin{thebibliography}{99}
+
+\bibitem{kimble2008quantum}
+H.~J. Kimble, ``The quantum internet,'' \emph{Nature}, vol.~453, no.~7198, pp.~1023--1030, 2008.
+
+\bibitem{wehner2018quantum}
+S.~Wehner, D.~Elkouss, and R.~Hanson, ``Quantum internet: A vision for the road ahead,'' \emph{Science}, vol.~362, no.~6412, Art.~no.~eaam9288, 2018.
+
+\bibitem{briegel1998quantum}
+H.-J. Briegel, W.~D{\"u}r, J.~I. Cirac, and P.~Zoller, ``Quantum repeaters: The role of imperfect local operations in quantum communication,'' \emph{Phys. Rev. Lett.}, vol.~81, no.~26, pp.~5932--5935, 1998.
+
+\bibitem{dur1999purification}
+W.~D{\"u}r, H.-J. Briegel, J.~I. Cirac, and P.~Zoller, ``Quantum repeaters based on entanglement purification,'' \emph{Phys. Rev. A}, vol.~59, no.~1, pp.~169--181, 1999.
+
+\bibitem{bennett1996purification}
+C.~H. Bennett, G.~Brassard, S.~Popescu, B.~Schumacher, J.~A. Smolin, and W.~K. Wootters, ``Purification of noisy entanglement and faithful teleportation via noisy channels,'' \emph{Phys. Rev. Lett.}, vol.~76, no.~5, pp.~722--725, 1996.
+
+\bibitem{shor2000simple}
+P.~W. Shor and J.~Preskill, ``Simple proof of security of the BB84 quantum key distribution protocol,'' \emph{Phys. Rev. Lett.}, vol.~85, no.~2, pp.~441--444, 2000.
+
+\bibitem{vanmeter2013path}
+R.~Van~Meter, T.~Satoh, T.~D. Ladd, W.~J. Munro, and K.~Nemoto, ``Path selection for quantum repeater networks,'' \emph{Netw. Sci.}, vol.~3, pp.~82--95, 2013.
+
+\bibitem{caleffi2017optimal}
+M.~Caleffi, ``Optimal routing for quantum networks,'' \emph{IEEE Access}, vol.~5, pp.~22299--22312, 2017.
+
+\bibitem{pant2019routing}
+M.~Pant \emph{et al.}, ``Routing entanglement in the quantum internet,'' \emph{npj Quantum Inf.}, vol.~5, Art.~no.~25, 2019.
+
+\bibitem{gyongyosi2017entanglement}
+L.~Gy{\"o}ngy{\"o}si and S.~Imre, ``Entanglement-gradient routing for quantum networks,'' \emph{Sci. Rep.}, vol.~7, Art.~no.~14255, 2017.
+
+\bibitem{shi2020qcast}
+S.~Shi and C.~Qian, ``Concurrent entanglement routing for quantum networks: Model and designs,'' in \emph{Proc. ACM SIGCOMM}, 2020, pp.~62--75.
+
+\bibitem{chakraborty2020multicommodity}
+K.~Chakraborty, D.~Elkouss, B.~Rijsman, and S.~Wehner, ``Entanglement distribution in a quantum network: A multicommodity flow-based approach,'' \emph{IEEE Trans. Quantum Eng.}, vol.~1, Art.~no.~4101321, 2020.
+
+\bibitem{abane2025survey}
+A.~Abane, M.~Cubeddu, V.~S. Mai, and A.~Battou, ``Entanglement routing in quantum networks: A comprehensive survey,'' \emph{IEEE Trans. Quantum Eng.}, vol.~6, 2025, doi: 10.1109/TQE.2025.3541123.
+
+\bibitem{chakraborty2019distributed}
+K.~Chakraborty, F.~Rozp{\k{e}}dek, A.~Dahlberg, and S.~Wehner, ``Distributed routing in a quantum internet,'' arXiv:1907.11630, 2019.
+
+\bibitem{tian2026radarq}
+C.~Tian \emph{et al.}, ``RADAR-Q: Resource-aware distributed asynchronous routing for entanglement distribution in multi-tenant quantum networks,'' arXiv:2603.27570, 2026.
+
+\bibitem{kumar2025e2e}
+V.~Kumar, C.~Cicconetti, M.~Conti, and A.~Passarella, ``Routing in quantum networks with end-to-end knowledge,'' \emph{IET Quantum Commun.}, 2025, doi: 10.1049/qtc2.70000.
+
+\bibitem{fayyaz2025paths}
+A.~Fayyaz, P.~Krishnamurthy, K.~P. Seshadreesan, D.~Tipper, and A.~Babay, ``On selecting paths for end-to-end entanglement creation in quantum networks,'' arXiv:2505.02283, 2025.
+
+\bibitem{li2021effective}
+C.~Li, T.~Li, Y.-X. Liu, and P.~Cappellaro, ``Effective routing design for remote entanglement generation on quantum networks,'' \emph{npj Quantum Inf.}, vol.~7, Art.~no.~10, 2021.
+
+\bibitem{zhao2022e2e}
+Y.~Zhao, G.~Zhao, and C.~Qiao, ``E2E fidelity aware routing and purification for throughput maximization in quantum networks,'' in \emph{Proc. IEEE INFOCOM}, 2022, pp.~480--489, doi: 10.1109/INFOCOM48880.2022.9796814.
+
+\bibitem{mandilara2026chains}
+A.~Mandilara, A.~Tsili, D.~Syvridis, and K.~Christodoulopoulos, ``Optimal entanglement routing in quantum repeater chains: Beyond fixed operation order and purification schedule,'' arXiv:2609.37206, 2026.
+
+\bibitem{li2022fidelity}
+J.~Li \emph{et al.}, ``Fidelity-guaranteed entanglement routing in quantum networks,'' \emph{IEEE Trans. Commun.}, vol.~70, no.~10, pp.~6748--6763, 2022.
+
+\bibitem{victora2023purification}
+M.~Victora, S.~Tserkis, S.~Krastanov, A.~S. de~la Cerda, S.~Willis, and P.~Narang, ``Entanglement purification on quantum networks,'' \emph{Phys. Rev. Res.}, vol.~5, no.~3, Art.~no.~033171, 2023.
+
+\bibitem{jia2024purification}
+Z.~Jia and L.~Chen, ``From entanglement purification scheduling to fidelity-constrained multi-flow routing,'' arXiv:2408.08243, 2024.
+
+\bibitem{ni2025joint}
+G.~Ni, H.~Claussen, and L.~Ho, ``Joint optimization of routing and purification to meet fidelity targets in quantum networks,'' arXiv:2505.12459, 2025.
+
+\bibitem{gatti2026qguard}
+A.~Gatti, A.~Fayyaz, and P.~Krishnamurthy, ``Fidelity-guaranteed entanglement routing with distributed purification planning,'' arXiv:2605.00246, 2026.
+
+\bibitem{wang2026sftrap}
+Z.~Wang \emph{et al.}, ``SFTRAP: Satisfying fidelity threshold routing and adaptive purification for throughput maximum in quantum network,'' \emph{IEEE Trans. Commun.}, vol.~74, pp.~3952--3967, 2026, doi: 10.1109/TCOMM.2026.3658364.
+
+\bibitem{lavi2026oneshot}
+N.~Lavi, N.~Gutman, I.~Kaminer, and A.~Orda, ``One-shot routing in quantum networks,'' arXiv:2609.29752, 2026.
+
+\bibitem{vasan2025finitelatency}
+V.~Vasan, A.~Nico-Katz, B.~A. Bash, D.~C. Kilper, and M.~Ruffini, ``Entanglement purification with finite latency classical communication in quantum networks,'' arXiv:2509.03667, 2025.
+
+\bibitem{zang2025guaranteed}
+A.~Zang, X.-A. Chen, E.~Chitambar, M.~Suchara, and T.~Zhong, ``Entanglement purification in quantum networks: Guaranteed improvement and optimal time,'' arXiv:2505.02286, 2025.
+
+\bibitem{jiang2007optimal}
+L.~Jiang, J.~M. Taylor, N.~Khaneja, and M.~D. Lukin, ``Optimal approach to quantum communication using dynamic programming,'' \emph{Proc. Natl. Acad. Sci. USA}, vol.~104, no.~44, pp.~17291--17296, 2007.
+
+\bibitem{krastanov2019optimized}
+S.~Krastanov, V.~V. Albert, and L.~Jiang, ``Optimized entanglement purification,'' \emph{Quantum}, vol.~3, Art.~no.~123, 2019.
+
+\bibitem{rozpedek2018regimes}
+F.~Rozp{\k{e}}dek \emph{et al.}, ``Parameter regimes for a single sequential quantum repeater,'' \emph{Quantum Sci. Technol.}, vol.~3, no.~3, Art.~no.~034002, 2018.
+
+\bibitem{li2020cutoffs}
+B.~Li, T.~Coopmans, and D.~Elkouss, ``Efficient optimization of cut-offs in quantum repeater chains,'' in \emph{Proc. IEEE Int. Conf. Quantum Comput. Eng. (QCE)}, 2020, pp.~158--168.
+
+\bibitem{inesta2023cutoffs}
+{\'A}.~G. I{\~n}esta, G.~Vardoyan, L.~Scavuzzo, and S.~Wehner, ``Optimal entanglement distribution policies in homogeneous repeater chains with cutoffs,'' \emph{npj Quantum Inf.}, vol.~9, Art.~no.~46, 2023.
+
+\bibitem{deutsch1996dejmps}
+D.~Deutsch, A.~Ekert, R.~Jozsa, C.~Macchiavello, S.~Popescu, and A.~Sanpera, ``Quantum privacy amplification and the security of quantum cryptography over noisy channels,'' \emph{Phys. Rev. Lett.}, vol.~77, no.~13, pp.~2818--2821, 1996.
+
+\bibitem{dur2007purification}
+W.~D{\"u}r and H.-J. Briegel, ``Entanglement purification and quantum error correction,'' \emph{Rep. Prog. Phys.}, vol.~70, no.~8, pp.~1381--1424, 2007.
+
+\bibitem{coopmans2021netsquid}
+T.~Coopmans \emph{et al.}, ``NetSquid, a NETwork Simulator for QUantum Information using Discrete events,'' \emph{Commun. Phys.}, vol.~4, Art.~no.~164, 2021.
+
+\bibitem{wu2021sequence}
+X.~Wu \emph{et al.}, ``SeQUeNCe: A customizable discrete-event simulator of quantum networks,'' \emph{Quantum Sci. Technol.}, vol.~6, no.~4, Art.~no.~045027, 2021.
+
+\bibitem{pompili2021realization}
+M.~Pompili \emph{et al.}, ``Realization of a multinode quantum network of remote solid-state qubits,'' \emph{Science}, vol.~372, no.~6539, pp.~259--264, 2021.
+
+\bibitem{stephenson2020high}
+L.~J. Stephenson \emph{et al.}, ``High-rate, high-fidelity entanglement of qubits across an elementary quantum network,'' \emph{Phys. Rev. Lett.}, vol.~124, no.~11, Art.~no.~110501, 2020.
+
+\bibitem{sena2025metro}
+M.~Sena \emph{et al.}, ``High-fidelity quantum entanglement distribution in metropolitan fiber networks with co-propagating classical traffic,'' arXiv:2504.08927, 2025.
+
+\bibitem{karp2000gpsr}
+B.~Karp and H.~T. Kung, ``GPSR: Greedy perimeter stateless routing for wireless networks,'' in \emph{Proc. ACM MobiCom}, 2000, pp.~243--254.
+
+\end{thebibliography}
+
+\end{document}

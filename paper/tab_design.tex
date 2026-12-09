@@ -1,0 +1,22 @@
+\begin{table}[!t]
+\caption{Smallest swept $T_2$ at which the oracle reaches $\geq$90\% success, and the highest success of shortest-path routing in the sweep ($R=\infty$, $n=1000$ per cell).}
+\label{tab:design}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{min.\ $T_2$, oracle} & BFS max \\
+\cmidrule(lr){2-5}
+Grid & $r=1$ & $r=2$ & $r=3$ & $r=4$ & SR\,\% \\
+\midrule
+4$\times$4 & $>5$\,s & 200\,ms & 50\,ms & 50\,ms & 82.0 \\
+5$\times$5 & $>5$\,s & $>5$\,s & 100\,ms & 50\,ms & 72.6 \\
+6$\times$6 & $>5$\,s & $>5$\,s & 500\,ms & 100\,ms & 67.0 \\
+7$\times$7 & $>5$\,s & $>5$\,s & $>5$\,s & 200\,ms & 62.7 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{\columnwidth}{\footnotesize Swept: $T_2\in\{10,20,50,100,200,500\}$\,ms and $\{1,2,5\}$\,s; ``$>5$\,s'': not reached.}
+\end{table}

@@ -1,0 +1,61 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+\definecolor{cblue}{HTML}{2a78d6}
+\definecolor{corange}{HTML}{eb6834}
+\definecolor{caqua}{HTML}{14855c}
+\definecolor{cgray}{HTML}{52514e}
+\definecolor{lblue}{HTML}{e8f1fc}
+\definecolor{lorange}{HTML}{fdefe8}
+\definecolor{laqua}{HTML}{e6f5ef}
+\definecolor{lgray}{HTML}{f7f6f3}
+\begin{document}
+\sffamily\footnotesize\thickmuskip=5mu\medmuskip=4mu
+\begin{tikzpicture}[
+  box/.style={draw=#1, fill=white, rounded corners=2pt, line width=0.6pt, align=center,
+              inner sep=3pt, minimum height=13mm, text width=36mm},
+  lane/.style={fill=#1, rounded corners=4pt, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.7pt, draw=cgray},
+  lab/.style={font=\sffamily\bfseries\footnotesize, text=#1},
+  node distance=4mm and 6mm]
+
+% lane 1: per-link physics
+\node[box=cblue] (gen) {\textbf{Link generation}\\[1pt] clean: $(1-p)F_0(\ell)+p/4$\\ noisy with prob.\ $\min(q\ell,\,0.2)$};
+\node[box=cblue, right=of gen] (pur) {\textbf{$r$ rounds of BBPSSW}\\[1pt] consumes $C_r$ raw pairs,\\ recurrence (2), Sec.~III-C};
+\node[box=cblue, right=of pur] (w) {\textbf{Werner parameter}\\[1pt] $w_e=(4F_e-1)/3$\\ of each purified link};
+\draw[arr] (gen) -- (pur); \draw[arr] (pur) -- (w);
+
+% lane 2: per-path physics
+\node[box=corange, below=10mm of gen] (swap) {\textbf{Entanglement swapping}\\[1pt] $w_P=\lambda_{\mathrm{s}}^{\,h-1}\prod_{e\in P} w_e$\\ $F_P=(1+3w_P)/4$};
+\node[box=corange, right=of swap] (mem) {\textbf{Storage and decay}\\[1pt] $t_{\mathrm{st}}=\kappa D_P+C_r/R$\\ $F_P\to F_{\mathrm{e2e}}$ via memory map};
+\node[box=corange, right=of mem] (ok) {\textbf{Success criterion}\\[1pt] $F_{\mathrm{e2e}}(P)\ge F_{\mathrm{th}}=0.8$};
+\draw[arr] (swap) -- (mem); \draw[arr] (mem) -- (ok);
+\draw[arr] (w.south) -- ++(0,-3.5mm) -| (swap.north);
+
+% lane 3: regime + routers
+\node[box=caqua, below=10mm of swap] (V) {\textbf{Viable-path set $\mathcal V$}\\[1pt] paths that pass when\\ all their links are clean;\\ detour slack $s$ (grids)};
+\node[box=caqua, right=of V, align=left, text width=36mm] (reg) {\textbf{\hfill Regime (Prop.~1)\hfill\null}\\[1pt]
+ $|\mathcal V|=0$: every router fails\\ $|\mathcal V|=1$: fixed route optimal\\ $|\mathcal V|\ge 2$: routing can help};
+\node[box=caqua, right=of reg] (rt) {\textbf{Routers compared}\\[1pt] local greedy (hop-by-hop)\\ global link-state\\ exact oracle (ceiling)};
+\draw[arr] (V) -- (reg); \draw[arr] (reg) -- (rt);
+\draw[arr] (ok.south) -- ++(0,-3.5mm) -| (V.north);
+
+\node[draw=cgray, fill=lgray, rounded corners=2pt, align=left, inner sep=4pt, text width=120mm,
+      below=6mm of reg.south, anchor=north] (score) {%
+  \textbf{Local greedy (PG):}\ \ $n^\star=\arg\max\limits_{n\in \mathcal N(c)}\ \dfrac{F(c,n)^{\alpha}}{d(n,B)^{\beta}+c_Q\,\bar Q(n)}\;M(n),\qquad
+  M(n)=e^{-(j+H(n,B))/\tau}$\\[3pt]
+  \textbf{Global link-state:}\ Dijkstra on $-\log F$ \qquad
+  \textbf{Oracle:}\ exact $\max_P F_{\mathrm{e2e}}(P)$ (Pareto-label search)};
+\draw[arr] (rt.south) -- (rt.south |- score.north);
+
+\begin{scope}[on background layer]
+\node[lane=lblue, fit=(gen)(w)] (L1) {};
+\node[lane=lorange, fit=(swap)(ok)] (L2) {};
+\node[lane=laqua, fit=(V)(rt)(score)] (L3) {};
+\end{scope}
+\node[lab=cblue, rotate=90, anchor=south] at (L1.west) {per link};
+\node[lab=corange, rotate=90, anchor=south] at (L2.west) {per path};
+\node[lab=caqua, rotate=90, anchor=south] at (L3.west) {routing};
+\end{tikzpicture}
+\end{document}

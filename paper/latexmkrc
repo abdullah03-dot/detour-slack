@@ -1,0 +1,9 @@
+# Build the supplement before the main paper so that main.tex can cite its tables (xr-hyper).
+add_cus_dep('tex', 'aux', 0, 'makeexternaldocument');
+sub makeexternaldocument {
+    if ($root_filename ne $_[0] && !$ENV{XR_INNER}) {
+        local $ENV{XR_INNER} = 1;
+        system("latexmk -cd -pdf \"$_[0]\"");
+    }
+    return 0;
+}
